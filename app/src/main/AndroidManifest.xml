@@ -19,8 +19,10 @@
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="com.cadence.routine.permission.MIGRATE_DATA" />
 
     <queries>
+        <provider android:authorities="com.cadence.routine.migration" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -32,19 +34,19 @@
     </queries>
 
     <application
-        android:name=".CadenceApplication"
+        android:name=".InhabitApplication"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Cadence">
+        android:theme="@style/Theme.Inhabit">
 
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.Cadence.Splash"
+            android:theme="@style/Theme.Inhabit.Splash"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -59,7 +61,7 @@
             android:launchMode="singleTask"
             android:screenOrientation="portrait"
             android:showWhenLocked="true"
-            android:theme="@style/Theme.Cadence"
+            android:theme="@style/Theme.Inhabit"
             android:turnScreenOn="true"
             tools:ignore="DiscouragedApi,LockedOrientationActivity" />
 
@@ -69,11 +71,11 @@
             android:exported="false"
             android:launchMode="singleTask"
             android:screenOrientation="portrait"
-            android:theme="@style/Theme.Cadence"
+            android:theme="@style/Theme.Inhabit"
             tools:ignore="DiscouragedApi,LockedOrientationActivity" />
 
         <service
-            android:name=".core.alarm.CadenceAlarmService"
+            android:name=".core.alarm.InhabitAlarmService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
@@ -114,6 +116,7 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
@@ -121,7 +124,7 @@
         <receiver
             android:name=".feature.widget.HydrationWidgetReceiver"
             android:exported="true"
-            android:label="Cadence Hydration">
+            android:label="Inhabit Hydration">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

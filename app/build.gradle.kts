@@ -33,7 +33,7 @@ fun resolveGitHubCoordinates(projectRoot: File, fallbackOwner: String, fallbackR
         val regex = Regex("""github\.com[:/]([^/\s]+)/([^/\s]+?)(?:\.git)?/?$""")
         val match = regex.find(rawUrl.trim())
         if (match != null) {
-            return match.groupValues[1] to match.groupValues[2]
+            return match.groupValues[1] to fallbackRepo.trim().ifBlank { "Inhabit" }
         }
     }
     return fallbackOwner.trim() to fallbackRepo.trim()
@@ -44,8 +44,8 @@ fun escapeBuildConfig(value: String): String =
 
 val (resolvedGitHubOwner, resolvedGitHubRepo) = resolveGitHubCoordinates(
     projectRoot = rootProject.projectDir,
-    fallbackOwner = (findProperty("cadence.githubOwner") as? String).orEmpty(),
-    fallbackRepo = (findProperty("cadence.githubRepo") as? String).orEmpty(),
+    fallbackOwner = (findProperty("inhabit.githubOwner") as? String).orEmpty(),
+    fallbackRepo = (findProperty("inhabit.githubRepo") as? String).orEmpty(),
 )
 
 plugins {
@@ -56,12 +56,12 @@ plugins {
 }
 
 android {
-    namespace = "com.cadence.routine"
+    namespace = "com.inhabit.app"
     compileSdk = 35
     buildToolsVersion = "35.0.1"
 
     defaultConfig {
-        applicationId = "com.cadence.routine"
+        applicationId = "com.inhabit.app"
         minSdk = 26
         targetSdk = 35
         versionCode = 5

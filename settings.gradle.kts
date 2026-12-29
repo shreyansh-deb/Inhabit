@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Cadence"
+rootProject.name = "Inhabit"
 include(":app")

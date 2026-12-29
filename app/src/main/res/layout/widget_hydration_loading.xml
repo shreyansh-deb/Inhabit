@@ -2,5 +2,5 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#1A1328"
+    android:background="@drawable/widget_hydration_bg_g2"
     android:orientation="horizontal" />
