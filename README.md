@@ -17,15 +17,14 @@
 Most habit apps let you swipe away a notification in half a second and move on. Inhabit gives you adjustable friction so important routines stay visible, while keeping everything local on your device with no accounts, cloud sync, ads, or subscriptions.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="220" alt="Today and hydration screen" />
-  <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="220" alt="Reports screen" />
-  <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="220" alt="Story share studio" />
+  <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/assets/screenshots/1.png" width="240" alt="Inhabit overview showcase" />
+  <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/assets/screenshots/2.png" width="240" alt="Today and hydration screen" />
+  <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/assets/screenshots/3.png" width="240" alt="Weekly reports and sleep rhythm" />
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="220" alt="Routines screen" />
-  <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="220" alt="Focus shields screen" />
-  <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="220" alt="Settings and themes screen" />
+  <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/assets/screenshots/4.png" width="240" alt="Story Studio shareable posters" />
+  <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/assets/screenshots/5.png" width="240" alt="Focus shields and quiet rules" />
 </p>
 
 ## Features

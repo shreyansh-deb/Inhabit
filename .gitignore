@@ -27,4 +27,9 @@ keystore.properties
 
 # Temp & logs
 captures/
+tools/store-screenshots/raw/
+tools/store-screenshots/_work/
+tools/store-screenshots/tmp/
 *.log
+
+tools/store-screenshots/out/
