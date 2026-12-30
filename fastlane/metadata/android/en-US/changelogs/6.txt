@@ -1,0 +1,8 @@
+Inhabit v1.4.0
+
+- Living Presence Mark: The framed Inhabit mark now reflects your daily posture, quiet hours, and milestones across Today and Story posters.
+- Reports and Story Studio: Daily, Weekly, and Monthly rhythm reports with interactive sleep bands, hydration pacing, zero-history empty states, and 9:16 or 4:5 share posters.
+- Linked Habits and Rolling Timers: Chain routines together and keep interval spacing anchored to when you actually finish or snooze.
+- Quiet Windows and Silent Freeze: Sleep Drop schedules, College Hold & Resume schedules, 1-tap starter presets, and automatic queuing while muted.
+- Offline Backup and Restore: Export and restore habits, logs, hydration events, snoozes, quiet windows, shields, and preferences as local JSON without an account.
+- Continuous Curvature and Motion: Consistent squircle geometry, spring-tuned switches, morphing icons, drag-to-reorder tilt, stacking banners, and seven hidden curiosities to discover.

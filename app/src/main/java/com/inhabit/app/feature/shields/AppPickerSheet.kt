@@ -65,6 +65,7 @@ import com.inhabit.app.core.designsystem.LocalInhabitMotion
 import com.inhabit.app.core.designsystem.ScallopedCookieShape
 import com.inhabit.app.core.designsystem.inhabitTabularMetricStyle
 import com.inhabit.app.core.designsystem.components.tactilePressScale
+import com.inhabit.app.core.designsystem.motion.DotFieldLoader
 import com.inhabit.app.core.shield.InstalledAppInfo
 import com.inhabit.app.core.shield.InstalledAppsRepository
 import java.util.Locale
@@ -93,20 +94,16 @@ fun AppIconThumbnail(
                 .clip(CircleShape),
         )
     } else {
-        Box(
+        DotFieldLoader(
             modifier = modifier
                 .size(size)
-                .clip(CircleShape)
-                .background(colors.nestedPill),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Apps,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(size * 0.55f),
-            )
-        }
+                .background(colors.nestedPill, CircleShape),
+            dotColor = MaterialTheme.colorScheme.primary,
+            cornerRadius = 12.dp,
+            columns = 4,
+            rows = 4,
+            dotRadiusDp = 1.6.dp,
+        )
     }
 }
 

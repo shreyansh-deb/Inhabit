@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -80,10 +81,15 @@ import com.inhabit.app.core.audio.InhabitSoundEngine
 import com.inhabit.app.core.designsystem.LocalInhabitColors
 import com.inhabit.app.core.designsystem.LocalInhabitFontFamily
 import com.inhabit.app.core.designsystem.LocalInhabitFontScale
+import com.inhabit.app.core.designsystem.LocalInhabitMotion
 import com.inhabit.app.core.designsystem.ScallopedCookieShape
 import com.inhabit.app.core.designsystem.inhabitTabularMetricStyle
 import com.inhabit.app.core.designsystem.components.ExpressiveSwitch
 import com.inhabit.app.core.designsystem.components.tactilePressScale
+import com.inhabit.app.core.designsystem.motion.AmbientHueBadge
+import com.inhabit.app.core.designsystem.motion.LocalReducedMotion
+import com.inhabit.app.core.designsystem.motion.MotionMath
+import com.inhabit.app.core.designsystem.motion.SteppedMaskedTicker
 import com.inhabit.app.data.local.entity.ShieldRuleType
 
 @Immutable
@@ -107,6 +113,8 @@ data class DeveloperLabActions(
     val onSimulateUpdateSheet: () -> Unit = {},
     val onPreviewWhatsNewSheet: () -> Unit = {},
     val onPreviewDemoStory: () -> Unit = {},
+    val onTestStackingBanners: () -> Unit = {},
+    val onResetEasterEggCooldowns: () -> Unit = {},
     val onTriggerUpdateNotification: () -> Unit = {},
     val onPreviewRestrictedSettingsGuide: () -> Unit = {},
     val onToggleSimulateMissingPermissions: (Boolean) -> Unit = {},
@@ -145,7 +153,18 @@ fun DeveloperLabSheet(
     val colors = LocalInhabitColors.current
     val fontFamily = LocalInhabitFontFamily.current
     val fontScale = LocalInhabitFontScale.current
+    val reducedMotion = LocalReducedMotion.current
+    val motionConfig = LocalInhabitMotion.current
+    val systemAnimatorScale = remember(context) { MotionMath.readSystemAnimatorScale(context) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    DisposableEffect(reducedMotion, systemAnimatorScale, motionConfig.performanceMode) {
+        Log.d(
+            "InhabitMotion",
+            "reducedMotion=$reducedMotion animatorScale=$systemAnimatorScale performanceMode=${motionConfig.performanceMode}",
+        )
+        onDispose {}
+    }
     val audioManager = remember(context) {
         context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     }
@@ -226,11 +245,17 @@ fun DeveloperLabSheet(
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Developer Lab",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "Developer Lab",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        AmbientHueBadge(text = "Dev")
+                    }
                     Text(
                         text = "1-tap test modes for alarms, shields, rewards, and updates",
                         style = MaterialTheme.typography.bodySmall,
@@ -252,6 +277,40 @@ fun DeveloperLabSheet(
                 }
             }
 
+            // Live Diagnostics Stepped Ticker
+            Surface(
+                shape = G2RoundedCornerShape(18.dp),
+                color = colors.sheetField,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = "Live diagnostics",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    SteppedMaskedTicker(
+                        messages = listOf(
+                            "Build ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ready",
+                            "reducedMotion=$reducedMotion (scale=$systemAnimatorScale, ${motionConfig.performanceMode.displayName})",
+                            "Frozen queue: $frozenQueueCount reminder(s) held",
+                            if (activeQuietState.isActive) "Quiet active: ${activeQuietState.label}" else "Quiet windows idle",
+                            if (forceBypassFreeze) "Ringer freeze bypass enabled" else "Ringer freeze respecting silent mode",
+                        ),
+                        style = inhabitTabularMetricStyle(
+                            fontFamily = fontFamily,
+                            sizeSp = 12f,
+                            fontScale = fontScale,
+                            weight = FontWeight.Medium,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+
             // Build & Live Telemetry Snapshot
             Surface(
                 shape = G2RoundedCornerShape(22.dp),
@@ -265,6 +324,12 @@ fun DeveloperLabSheet(
                     LabMetricRow(
                         label = "Installed Version",
                         value = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                        fontFamily = fontFamily,
+                        fontScale = fontScale,
+                    )
+                    LabMetricRow(
+                        label = "Reduced Motion",
+                        value = "$reducedMotion (scale $systemAnimatorScale, ${motionConfig.performanceMode.displayName})",
                         fontFamily = fontFamily,
                         fontScale = fontScale,
                     )
@@ -766,7 +831,7 @@ fun DeveloperLabSheet(
                 )
             }
 
-            LabSectionCard(title = "Reports Sandbox") {
+            LabSectionCard(title = "Reports & Motion Sandbox") {
                 LabActionPill(
                     label = "Preview Story (Demo Data)",
                     subtitle = "Open the Story Share Studio with realistic 30-day demo data (Daily, Weekly, Monthly)",
@@ -775,6 +840,26 @@ fun DeveloperLabSheet(
                         soundEngine.playSoftTap()
                         onDismiss()
                         actions.onPreviewDemoStory()
+                    },
+                )
+                LabActionPill(
+                    label = "Test Stacking Banners (\u00D73)",
+                    subtitle = "Fire 3 rapid banners to inspect Sonner-style depth compression and swipe-dismiss",
+                    icon = Icons.Rounded.Layers,
+                    onClick = {
+                        soundEngine.playDetentTick()
+                        onDismiss()
+                        actions.onTestStackingBanners()
+                    },
+                )
+                LabActionPill(
+                    label = "Reset Easter Egg Cooldowns",
+                    subtitle = "Clear anti-spam burst timers, Night Owl, and Clean Sweep locks for re-testing",
+                    icon = Icons.Rounded.RestartAlt,
+                    onClick = {
+                        soundEngine.playDetentTick()
+                        onDismiss()
+                        actions.onResetEasterEggCooldowns()
                     },
                 )
             }

@@ -58,6 +58,11 @@ class InhabitSoundEngine(
         DETENT_TICK("detent_tick", 0.45, HapticKind.TICK),
         UNDO_DELETE("undo_delete", 0.54, HapticKind.TICK),
         PROFILE_SIGNATURE("signature", 0.62, HapticKind.CLICK),
+        EGG_INVERTED_BLIP("egg_inverted_blip", 0.52, HapticKind.TICK),
+        EGG_FLOOD_ARPEGGIO("egg_flood_arpeggio", 0.60, HapticKind.DOUBLE_CLICK),
+        EGG_PRESENCE_PING("egg_presence_ping", 0.56, HapticKind.TICK),
+        EGG_LOW_THUD("egg_low_thud", 0.58, HapticKind.CLICK),
+        EGG_CLEAN_SWEEP("egg_clean_sweep", 0.60, HapticKind.DOUBLE_CLICK),
     }
 
     private val appContext = context.applicationContext
@@ -165,6 +170,26 @@ class InhabitSoundEngine(
         play(SfxKey.UNDO_DELETE, soundProfile)
     }
 
+    fun playInvertedWoodBlip() {
+        play(SfxKey.EGG_INVERTED_BLIP, SoundProfile.WOOD)
+    }
+
+    fun playHydrationFloodArpeggio() {
+        play(SfxKey.EGG_FLOOD_ARPEGGIO, SoundProfile.DROPLET)
+    }
+
+    fun playPresencePing() {
+        play(SfxKey.EGG_PRESENCE_PING, soundProfile)
+    }
+
+    fun playLowWoodThud() {
+        play(SfxKey.EGG_LOW_THUD, SoundProfile.WOOD)
+    }
+
+    fun playCleanSweepBloomChord() {
+        play(SfxKey.EGG_CLEAN_SWEEP, SoundProfile.GLASS)
+    }
+
     /**
      * Updates active [soundProfile] synchronously and plays that specific profile's
      * unmistakable acoustic signature right away (never the previous profile's tap).
@@ -175,7 +200,7 @@ class InhabitSoundEngine(
     }
 
     suspend fun rebuildSoundCache(): Int = withContext(Dispatchers.IO) {
-        val dir = File(appContext.cacheDir, "inhabit_sfx_v4")
+        val dir = File(appContext.cacheDir, "inhabit_sfx_v5")
         val existingIds = soundIdTable.values.toSet()
         loadedSoundIds.removeAll(existingIds)
         existingIds.forEach { id -> runCatching { soundPool.unload(id) } }
@@ -229,14 +254,14 @@ class InhabitSoundEngine(
     }
 
     private fun prepareAndLoadAllProfiles() {
-        listOf("inhabit_sfx", "inhabit_sfx_v2", "inhabit_sfx_v3").forEach { legacy ->
+        listOf("inhabit_sfx", "inhabit_sfx_v2", "inhabit_sfx_v3", "inhabit_sfx_v4").forEach { legacy ->
             val oldDir = File(appContext.cacheDir, legacy)
             if (oldDir.exists()) {
                 runCatching { oldDir.deleteRecursively() }
             }
         }
 
-        val dir = File(appContext.cacheDir, "inhabit_sfx_v4")
+        val dir = File(appContext.cacheDir, "inhabit_sfx_v5")
         if (!dir.exists()) {
             dir.mkdirs()
         }
@@ -259,6 +284,35 @@ class InhabitSoundEngine(
     }
 
     private fun synthesizeWaveform(profile: SoundProfile, key: SfxKey): ShortArray {
+        if (key == SfxKey.EGG_CLEAN_SWEEP) {
+            val chord = synthCleanSweepBloomChord()
+            val filtered = applyLowPassFilter(chord, 2_600.0)
+            val tailSafe = applyPostFilterTailFade(filtered, tailMs = 12.0)
+            return normalizeAndConvert(tailSafe, peakTarget = 0.60)
+        }
+        if (key == SfxKey.EGG_INVERTED_BLIP) {
+            val blip = woodPattern(
+                notes = listOf(Pair(0.0, 480.0), Pair(0.036, 360.0)),
+                noteDuration = 0.048,
+                decayRate = 70.0,
+            )
+            return normalizeAndConvert(applyPostFilterTailFade(applyLowPassFilter(blip, 1_900.0), 4.5), 0.52)
+        }
+        if (key == SfxKey.EGG_FLOOD_ARPEGGIO) {
+            val arp = liquidArpeggio(
+                events = listOf(
+                    Triple(0.000, 420.0, 620.0),
+                    Triple(0.055, 520.0, 760.0),
+                    Triple(0.110, 620.0, 910.0),
+                ),
+                noteDurSec = 0.072,
+            )
+            return normalizeAndConvert(applyPostFilterTailFade(applyLowPassFilter(arp, 2_300.0), 6.0), 0.60)
+        }
+        if (key == SfxKey.EGG_LOW_THUD) {
+            val thud = woodKnock(fundamentalHz = 360.0, durationSec = 0.095, decayRate = 34.0)
+            return normalizeAndConvert(applyPostFilterTailFade(applyLowPassFilter(thud, 1_500.0), 6.0), 0.58)
+        }
         val raw = when (profile) {
             SoundProfile.DROPLET -> synthDropletBank(key)
             SoundProfile.WOOD -> synthWoodBank(key)
@@ -272,6 +326,27 @@ class InhabitSoundEngine(
         val filtered = applyLowPassFilter(raw, cutoffHz)
         val tailSafe = applyPostFilterTailFade(filtered, tailMs = 4.5)
         return normalizeAndConvert(tailSafe, peakTarget = key.peakTarget)
+    }
+
+    private fun synthCleanSweepBloomChord(): DoubleArray {
+        val freqs = listOf(440.0, 554.37, 659.25, 880.0)
+        val totalSec = 0.68
+        val totalCount = (sampleRate * totalSec).roundToInt().coerceAtLeast(1)
+        val buffer = DoubleArray(totalCount)
+        freqs.forEachIndexed { idx, hz ->
+            val offsetSec = idx * 0.055
+            val start = (offsetSec * sampleRate).roundToInt()
+            val noteDur = totalSec - offsetSec
+            val count = (noteDur * sampleRate).roundToInt()
+            for (j in 0 until count) {
+                val idxOut = start + j
+                if (idxOut >= totalCount) break
+                val t = j.toDouble() / sampleRate
+                val env = hannAttack(t, 0.014) * exp(-4.2 * t) * cosineRelease(t, noteDur, 0.045)
+                buffer[idxOut] += (sin(2.0 * PI * hz * t) + 0.16 * sin(2.0 * PI * (hz * 2.0) * t)) * env * 0.40
+            }
+        }
+        return buffer
     }
 
     // Profile 1: DROPLET - pure exponential liquid sine glides and bubble chimes
@@ -302,6 +377,7 @@ class InhabitSoundEngine(
             ),
             noteDurSec = 0.095,
         )
+        else -> liquidBubble(fStart = 440.0, fEnd = 820.0, durationSec = 0.056)
     }
 
     private fun liquidBubble(fStart: Double, fEnd: Double, durationSec: Double): DoubleArray {
@@ -377,6 +453,7 @@ class InhabitSoundEngine(
             noteDuration = 0.095,
             decayRate = 38.0,
         )
+        else -> woodKnock(fundamentalHz = 523.0, durationSec = 0.055, decayRate = 64.0)
     }
 
     private fun woodKnock(
@@ -469,6 +546,7 @@ class InhabitSoundEngine(
             noteDurSec = 0.215,
             decayRate = 15.0,
         )
+        else -> crystalNote(fundamentalHz = 659.25, durationSec = 0.135, decayRate = 24.0)
     }
 
     private fun crystalNote(

@@ -34,8 +34,11 @@
 -keep class com.inhabit.app.MainActivity { *; }
 -keep class com.inhabit.app.InhabitApplication { *; }
 
-# Auto-Updater, WorkManager Worker & FileProvider
+# Auto-Updater, Backup, Easter Eggs, Reports, WorkManager Worker & FileProvider
 -keep class com.inhabit.app.core.update.** { *; }
+-keep class com.inhabit.app.core.backup.** { *; }
+-keep class com.inhabit.app.core.easteregg.** { *; }
+-keep class com.inhabit.app.core.reports.** { *; }
 -keep class com.inhabit.app.feature.update.** { *; }
 -keep class * extends androidx.work.ListenableWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);

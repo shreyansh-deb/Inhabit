@@ -60,10 +60,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.inhabit.app.core.audio.InhabitSoundEngine
+import com.inhabit.app.core.designsystem.FourLeafCloverShape
 import com.inhabit.app.core.designsystem.LocalInhabitColors
+import com.inhabit.app.core.designsystem.LocalInhabitFontFamily
+import com.inhabit.app.core.designsystem.LocalInhabitFontScale
 import com.inhabit.app.core.designsystem.ScallopedCookieShape
+import com.inhabit.app.core.designsystem.inhabitTabularMetricStyle
 import com.inhabit.app.core.designsystem.components.tactilePressScale
+import com.inhabit.app.core.designsystem.motion.MorphChevronArrowIcon
+import com.inhabit.app.core.designsystem.motion.SyncedAccordionCard
+import com.inhabit.app.core.easteregg.EasterEggId
 import com.inhabit.app.core.update.HighlightActionTarget
+import androidx.compose.ui.text.font.FontWeight
 
 @Immutable
 private data class GuideTopic(
@@ -150,13 +158,22 @@ private val guideTopics = listOf(
 @Composable
 fun FeatureGuideSheet(
     soundEngine: InhabitSoundEngine,
+    discoveredCuriosities: Set<String> = emptySet(),
     onNavigateTarget: (HighlightActionTarget) -> Unit,
     onReplayOnboarding: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = LocalInhabitColors.current
+    val fontFamily = LocalInhabitFontFamily.current
+    val fontScale = LocalInhabitFontScale.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var expandedTopicId by remember { mutableStateOf<String?>(guideTopics.first().id) }
+    var showCuriositiesList by remember { mutableStateOf(false) }
+    val discoveredIds = remember(discoveredCuriosities) {
+        discoveredCuriosities.mapNotNull { raw ->
+            runCatching { EasterEggId.valueOf(raw) }.getOrNull()
+        }.toSet()
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -222,114 +239,88 @@ fun FeatureGuideSheet(
 
             guideTopics.forEach { topic ->
                 val expanded = expandedTopicId == topic.id
-                Surface(
-                    shape = G2RoundedCornerShape(22.dp),
-                    color = colors.sheetField,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .animateContentSize(
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = Spring.StiffnessMediumLow,
-                            ),
-                        ),
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
+                SyncedAccordionCard(
+                    expanded = expanded,
+                    onToggle = {
+                        soundEngine.playSoftTap()
+                        expandedTopicId = if (expanded) null else topic.id
+                    },
+                    containerColor = colors.sheetField,
+                    cornerRadius = 22.dp,
+                    headerPaddingHorizontal = 16.dp,
+                    headerPaddingVertical = 14.dp,
+                    headerContent = {
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    soundEngine.playSoftTap()
-                                    expandedTopicId = if (expanded) null else topic.id
-                                }
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (expanded) {
-                                            MaterialTheme.colorScheme.primaryContainer
-                                        } else {
-                                            colors.sheetContainer
-                                        },
-                                    ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = topic.icon,
-                                    contentDescription = null,
-                                    tint = if (expanded) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (expanded) {
+                                        MaterialTheme.colorScheme.primaryContainer
                                     } else {
-                                        MaterialTheme.colorScheme.primary
+                                        colors.sheetContainer
                                     },
-                                    modifier = Modifier.size(19.dp),
-                                )
-                            }
-                            Text(
-                                text = topic.title,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f),
-                            )
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Icon(
-                                imageVector = if (expanded) {
-                                    Icons.Rounded.KeyboardArrowUp
-                                } else {
-                                    Icons.Rounded.KeyboardArrowDown
-                                },
+                                imageVector = topic.icon,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = if (expanded) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                                modifier = Modifier.size(19.dp),
                             )
                         }
-
-                        AnimatedVisibility(
-                            visible = expanded,
-                            enter = fadeIn() + expandVertically(),
-                            exit = fadeOut() + shrinkVertically(),
+                        Text(
+                            text = topic.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    },
+                    bodyContent = {
+                        Text(
+                            text = topic.summary,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val actionInteraction = remember { MutableInteractionSource() }
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .tactilePressScale(interactionSource = actionInteraction)
+                                .clip(CircleShape)
+                                .clickable(
+                                    interactionSource = actionInteraction,
+                                    indication = null,
+                                ) {
+                                    soundEngine.playTabSelect(1)
+                                    onDismiss()
+                                    onNavigateTarget(topic.target)
+                                },
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Text(
-                                    text = topic.summary,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    text = topic.actionLabel,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onPrimary,
                                 )
-                                val actionInteraction = remember { MutableInteractionSource() }
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .tactilePressScale(interactionSource = actionInteraction)
-                                        .clip(CircleShape)
-                                        .clickable(
-                                            interactionSource = actionInteraction,
-                                            indication = null,
-                                        ) {
-                                            soundEngine.playTabSelect(1)
-                                            onDismiss()
-                                            onNavigateTarget(topic.target)
-                                        },
-                                ) {
-                                    Text(
-                                        text = topic.actionLabel,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
-                                    )
-                                }
+                                MorphChevronArrowIcon(
+                                    extended = expanded,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    size = 15.dp,
+                                )
                             }
                         }
-                    }
-                }
+                    },
+                )
             }
 
             Box(
@@ -357,6 +348,88 @@ fun FeatureGuideSheet(
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
+            }
+
+            if (discoveredIds.isNotEmpty()) {
+                val totalCount = EasterEggId.entries.size
+                SyncedAccordionCard(
+                    expanded = showCuriositiesList,
+                    onToggle = {
+                        soundEngine.playDetentTick()
+                        showCuriositiesList = !showCuriositiesList
+                    },
+                    containerColor = colors.sheetField,
+                    cornerRadius = 20.dp,
+                    headerPaddingHorizontal = 14.dp,
+                    headerPaddingVertical = 11.dp,
+                    headerContent = {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(FourLeafCloverShape())
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.TouchApp,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                        Text(
+                            text = "Curiosities found: ${discoveredIds.size} / $totalCount",
+                            style = inhabitTabularMetricStyle(
+                                fontFamily = fontFamily,
+                                sizeSp = 13f,
+                                fontScale = fontScale,
+                                weight = FontWeight.Medium,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    bodyContent = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            EasterEggId.entries.forEach { egg ->
+                                val found = egg in discoveredIds
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = if (found) egg.displayName else "?",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (found) {
+                                            MaterialTheme.colorScheme.onSurface
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                        },
+                                    )
+                                    Surface(
+                                        shape = G2RoundedCornerShape(10.dp),
+                                        color = if (found) {
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        } else {
+                                            colors.sheetContainer
+                                        },
+                                    ) {
+                                        Text(
+                                            text = if (found) "Found" else "Hidden",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (found) {
+                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                            },
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    },
+                )
             }
         }
     }

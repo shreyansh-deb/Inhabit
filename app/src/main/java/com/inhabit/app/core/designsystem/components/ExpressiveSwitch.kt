@@ -1,8 +1,11 @@
 package com.inhabit.app.core.designsystem.components
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -11,10 +14,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,15 +22,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.inhabit.app.core.designsystem.LocalInhabitColors
-import com.inhabit.app.core.designsystem.LocalInhabitMotion
+import com.inhabit.app.core.designsystem.motion.LocalReducedMotion
+import com.inhabit.app.core.designsystem.motion.MorphCheckCloseIcon
+import com.inhabit.app.core.designsystem.motion.MotionMath
 
 /**
- * Material 3 Expressive pill toggle switch displaying a crisp rounded Check icon
- * inside an expanded thumb when ON, and a Close icon when OFF.
+ * Overshoot pill toggle switch using an underdamped spring (`dampingRatio = 0.55f`),
+ * mid-travel horizontal stretch (`scaleX ~1.12f`), fast track color crossfade (`160ms`),
+ * and pure Canvas `MorphCheckCloseIcon` inside the thumb.
  */
 @Composable
 fun ExpressiveSwitch(
@@ -41,22 +44,43 @@ fun ExpressiveSwitch(
     enabled: Boolean = true,
 ) {
     val colors = LocalInhabitColors.current
-    val motion = LocalInhabitMotion.current
+    val reducedMotion = LocalReducedMotion.current
     val interactionSource = remember { MutableInteractionSource() }
 
     val trackWidth = 54.dp
     val trackHeight = 32.dp
 
+    val overshootSpringDp = remember(reducedMotion) {
+        if (reducedMotion) {
+            tween<androidx.compose.ui.unit.Dp>(80)
+        } else {
+            spring(dampingRatio = 0.48f, stiffness = 480f)
+        }
+    }
+    val overshootSpringFloat = remember(reducedMotion) {
+        if (reducedMotion) {
+            tween<Float>(80)
+        } else {
+            spring(dampingRatio = 0.48f, stiffness = 480f)
+        }
+    }
+
     val thumbSize by animateDpAsState(
         targetValue = if (checked) 24.dp else 18.dp,
-        animationSpec = motion.expressiveSpring(),
+        animationSpec = overshootSpringDp,
         label = "switch_thumb_size",
     )
 
     val thumbOffsetX by animateDpAsState(
         targetValue = if (checked) 26.dp else 7.dp,
-        animationSpec = motion.expressiveSpring(),
+        animationSpec = overshootSpringDp,
         label = "switch_thumb_offset",
+    )
+
+    val travelProgress by animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = overshootSpringFloat,
+        label = "switch_stretch_progress",
     )
 
     val trackColor by animateColorAsState(
@@ -65,7 +89,7 @@ fun ExpressiveSwitch(
             checked -> MaterialTheme.colorScheme.primary
             else -> colors.nestedPill
         },
-        animationSpec = motion.expressiveSpring(),
+        animationSpec = tween(durationMillis = if (reducedMotion) 60 else 160),
         label = "switch_track_color",
     )
 
@@ -75,7 +99,7 @@ fun ExpressiveSwitch(
             checked -> MaterialTheme.colorScheme.onPrimary
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = motion.expressiveSpring(),
+        animationSpec = tween(durationMillis = if (reducedMotion) 60 else 160),
         label = "switch_thumb_color",
     )
 
@@ -111,22 +135,21 @@ fun ExpressiveSwitch(
         Box(
             modifier = Modifier
                 .offset { IntOffset(thumbOffsetX.roundToPx(), 0) }
+                .graphicsLayer {
+                    scaleX = MotionMath.safeSwitchStretch(travelProgress, reducedMotion)
+                    scaleY = MotionMath.safeSwitchSquashY(travelProgress, reducedMotion)
+                }
                 .size(thumbSize)
                 .clip(CircleShape)
                 .background(thumbColor),
             contentAlignment = Alignment.Center,
         ) {
-            Crossfade(
-                targetState = checked,
-                label = "switch_icon_crossfade",
-            ) { isChecked ->
-                Icon(
-                    imageVector = if (isChecked) Icons.Rounded.Check else Icons.Rounded.Close,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(if (isChecked) 15.dp else 12.dp),
-                )
-            }
+            MorphCheckCloseIcon(
+                checked = checked,
+                tint = iconTint,
+                size = if (checked) 14.dp else 11.dp,
+                strokeWidth = if (checked) 2.2.dp else 1.8.dp,
+            )
         }
     }
 }

@@ -60,6 +60,7 @@ import com.inhabit.app.core.designsystem.components.TonalBentoCard
 import com.inhabit.app.core.designsystem.components.inhabitItemPlacement
 import com.inhabit.app.core.designsystem.components.habitIconFor
 import com.inhabit.app.core.designsystem.components.tactilePressScale
+import com.inhabit.app.core.designsystem.motion.VelocityTiltDraggableList
 import com.inhabit.app.data.local.FrequencyType
 import com.inhabit.app.data.local.HabitColorTone
 import com.inhabit.app.data.local.HabitEntity
@@ -74,6 +75,7 @@ fun RoutinesScreen(
     onEditHabit: (HabitEntity) -> Unit,
     onToggleHabitActive: (HabitEntity, Boolean) -> Unit,
     onDeleteHabit: (HabitEntity) -> Unit,
+    onReorderHabits: (List<Long>) -> Unit = {},
     onSeedStarterRoutine: () -> Unit,
     onShowSnackbar: (InhabitSnackbarData) -> Unit,
     modifier: Modifier = Modifier,
@@ -270,28 +272,44 @@ fun RoutinesScreen(
                         }
                     }
 
-                    items(
-                        items = list,
-                        key = { "routine_habit_${it.id}" },
-                        contentType = { "routine_card" },
-                    ) { habit ->
-                        RoutineManagementCard(
-                            habit = habit,
-                            parentTitle = habit.linkedParentHabitId?.let { parentTitlesById[it] },
-                            onEdit = {
-                                soundEngine.playSoftTap()
-                                onEditHabit(habit)
+                    item(
+                        key = "freq_list_${freqType.name}",
+                        contentType = "routine_card_group",
+                    ) {
+                        VelocityTiltDraggableList(
+                            items = list,
+                            itemKey = { it.id },
+                            onSwap = { _, _ -> },
+                            onDragSettled = { reorderedGroup ->
+                                val mergedIds = grouped.flatMap { (type, groupList) ->
+                                    if (type == freqType) reorderedGroup.map { it.id } else groupList.map { it.id }
+                                }
+                                if (mergedIds != habits.map { it.id }) {
+                                    onReorderHabits(mergedIds)
+                                }
                             },
-                            onToggleActive = { active ->
-                                soundEngine.playToggle(active)
-                                onToggleHabitActive(habit, active)
-                            },
-                            onDelete = {
-                                soundEngine.playUndoOrDelete()
-                                onDeleteHabit(habit)
-                            },
+                            onDetentTick = { soundEngine.playDetentTick() },
+                            cornerRadius = 24.dp,
+                            spacing = 14.dp,
                             modifier = inhabitItemPlacement(motion.animationsEnabled),
-                        )
+                        ) { habit, _ ->
+                            RoutineManagementCard(
+                                habit = habit,
+                                parentTitle = habit.linkedParentHabitId?.let { parentTitlesById[it] },
+                                onEdit = {
+                                    soundEngine.playSoftTap()
+                                    onEditHabit(habit)
+                                },
+                                onToggleActive = { active ->
+                                    soundEngine.playToggle(active)
+                                    onToggleHabitActive(habit, active)
+                                },
+                                onDelete = {
+                                    soundEngine.playUndoOrDelete()
+                                    onDeleteHabit(habit)
+                                },
+                            )
+                        }
                     }
                 }
             }

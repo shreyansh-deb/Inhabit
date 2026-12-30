@@ -39,6 +39,56 @@ object ReleaseHighlightsRegistry {
 
     val entries: List<ReleaseHighlightsEntry> = listOf(
         ReleaseHighlightsEntry(
+            versionCode = 6,
+            versionName = "1.4.0",
+            headline = "What's New in Inhabit 1.4",
+            subtitle = "Living presence, full rhythm reports, offline backups, and tactile G2 polish.",
+            items = listOf(
+                ReleaseHighlightItem(
+                    id = "presence_mark",
+                    title = "Living Presence Mark",
+                    description = "The framed Inhabit mark now mirrors your daily posture, quiet hours, and milestones across Today and Story posters.",
+                    actionLabel = "Open",
+                    target = HighlightActionTarget.TODAY,
+                ),
+                ReleaseHighlightItem(
+                    id = "reports_story_studio",
+                    title = "Reports & Story Studio",
+                    description = "Explore Daily, Weekly, and Monthly rhythm reports with interactive sleep bands, hydration pacing, and 9:16 or 4:5 share posters.",
+                    actionLabel = "Open",
+                    target = HighlightActionTarget.TODAY,
+                ),
+                ReleaseHighlightItem(
+                    id = "linked_rolling_timers",
+                    title = "Linked Habits & Rolling Timers",
+                    description = "Chain habits together and keep interval spacing aligned cleanly whenever you snooze or log early.",
+                    actionLabel = "Set up",
+                    target = HighlightActionTarget.ADD_HABIT,
+                ),
+                ReleaseHighlightItem(
+                    id = "quiet_silent_rules",
+                    title = "Quiet Windows & Silent Freeze",
+                    description = "Use Sleep Drop windows, College Hold & Resume schedules, and automatic silence detection to stop alerts at the wrong moment.",
+                    actionLabel = "Set up",
+                    target = HighlightActionTarget.QUIET_WINDOWS,
+                ),
+                ReleaseHighlightItem(
+                    id = "offline_backup",
+                    title = "Offline Backup & Restore",
+                    description = "Export your habits, history, quiet schedules, shields, and preferences to a local JSON file and restore anytime without an account.",
+                    actionLabel = "Open",
+                    target = HighlightActionTarget.UPDATES,
+                ),
+                ReleaseHighlightItem(
+                    id = "g2_expressive_motion",
+                    title = "G2 Continuous Curvature & Motion",
+                    description = "Consistent squircle geometry, spring-tuned toggles, morphing icons, drag-to-reorder tilt, and stacking banners across all five themes.",
+                    actionLabel = "Try it",
+                    target = HighlightActionTarget.APPEARANCE,
+                ),
+            ),
+        ),
+        ReleaseHighlightsEntry(
             versionCode = 5,
             versionName = "1.3.0",
             headline = "What's New in Inhabit",

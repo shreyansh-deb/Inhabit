@@ -21,7 +21,7 @@ import com.inhabit.app.data.local.entity.ShieldRuleEntity
         FrozenReminderEntity::class,
         QuietWindowEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @TypeConverters(InhabitTypeConverters::class)
@@ -163,6 +163,13 @@ abstract class InhabitDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_6_7: Migration = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `quiet_windows` ADD COLUMN `sortOrder` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE `quiet_windows` SET `sortOrder` = `id`")
+            }
+        }
+
         private fun insertDefaultQuietWindowsSql(db: SupportSQLiteDatabase) {
             db.execSQL(
                 """
@@ -187,7 +194,7 @@ abstract class InhabitDatabase : RoomDatabase() {
                     InhabitDatabase::class.java,
                     "inhabit.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .addCallback(
                         object : Callback() {
                             override fun onCreate(db: SupportSQLiteDatabase) {

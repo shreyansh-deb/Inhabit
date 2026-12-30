@@ -1,82 +1,71 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/assets/hero-banner.jpg" alt="Inhabit (Cadence v2)" width="100%" />
+  <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/assets/icon.png" width="96" alt="Inhabit app icon" />
 </p>
 
-<h1 align="center">Inhabit (Cadence v2)</h1>
+<h1 align="center">Inhabit</h1>
 
 <p align="center">
-  An offline Android habit, hydration, and focus app with full-screen Lockdown reminders, app shields, sleep and class Quiet Windows, and shareable rhythm posters.
+  An offline Android habit tracker, hydration timer, focus app blocker, and rhythm report app.
 </p>
 
 <p align="center">
-  <a href="https://github.com/shreyansh-deb/Inhabit/releases/latest">Release v1.3.0</a> · Android 8.0 to 15 · Kotlin &amp; Compose · <a href="LICENSE">MIT License</a>
+  <a href="https://github.com/shreyansh-deb/Inhabit/releases/latest">Release v1.4.0</a> · Android 8.0 to 15 · Kotlin &amp; Compose · <a href="LICENSE">MIT License</a>
 </p>
 
----
+## Overview
 
-Most habit apps fail for one simple reason: you can swipe a notification away in half a second and keep scrolling. **Inhabit (Cadence v2)** replaces Cadence with a rebuilt visual system, G2 continuous squircle geometry, snooze-aware Daily/Weekly/Monthly reports, and a high-resolution Story Share Studio.
-
-Everything stays local on your phone using Room and DataStore. No accounts, no cloud sync, no ads, and no subscriptions.
-
-## Screenshots
-
-| Today & Hydration | Weekly Reports | Story Share Studio |
-| :---: | :---: | :---: |
-| <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="230" alt="Today and Hydration" /> | <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="230" alt="Weekly Reports" /> | <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="230" alt="Story Share Studio" /> |
-
-| Routines | Focus Shields | Settings & Liquid Glass |
-| :---: | :---: | :---: |
-| <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="230" alt="Routines" /> | <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="230" alt="Focus Shields" /> | <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="230" alt="Settings and Liquid Glass" /> |
-
-## Core Systems
+Most habit apps let you swipe away a notification in half a second and move on. Inhabit gives you adjustable friction so important routines stay visible, while keeping everything local on your device with no accounts, cloud sync, ads, or subscriptions.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/assets/feature-pillars.jpg" alt="Inhabit core features" width="100%" />
+  <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="220" alt="Today and hydration screen" />
+  <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="220" alt="Reports screen" />
+  <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="220" alt="Story share studio" />
 </p>
-
-* **Hydration & Linked Routines**: Set interval water windows (for example 09:00 to 23:00 with custom glass sizes), daily habits, and weekday-specific routines grouped by Morning, Afternoon, Evening, and Night. Rolling timers anchor the next reminder to when you actually drank or finished, linked habits fire automatically after a parent completes, and a 2-second hold prevents accidental check-offs.
-* **Three Reminder Tiers**: Choose **Gentle** (quiet notification with Done and Snooze actions), **Alarm** (looping chime on the alarm stream), or **Lockdown** (full-screen overlay pinned over other apps until you hold 3 seconds to complete or 1 second to snooze for 10 minutes).
-* **Focus Shields**: Block distracting apps with **Quiet Hours** schedules, **Daily Cap** usage budgets, or **Earn Unlock** rules tied to completing a habit. Hold 3 seconds on the block screen for an emergency 5-minute Grace Pass (up to 2 per day).
-* **Quiet Schedules & Ringer Freeze**: Turn on **Sleep** (`Drop`) or **College** (`Hold & Resume`) schedules, use a quick manual **Pause Reminders** switch with optional timer, and let Inhabit hold reminders while your phone is on Silent or Vibrate.
-* **Themes, Glass & Sound**: Five theme modes (`OLED`, `Dark`, `Dusk`, `Light`, `System`), five palettes (`Iris`, `Ocean`, `Forest`, `Sunset`, `Rose`) plus Material You dynamic colors, three surface styles (`Solid`, `Translucent`, `Liquid Glass` with micro-blur slider), G2 continuous squircles across every card and icon, four font options with tabular numerals, and three synthesized WAV sound banks (`Droplet`, `Wood`, `Glass`) paired with haptics.
-
-## Reports & Story Share Studio
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/assets/story-studio.jpg" alt="Story Share Studio posters" width="100%" />
+  <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="220" alt="Routines screen" />
+  <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="220" alt="Focus shields screen" />
+  <img src="https://raw.githubusercontent.com/shreyansh-deb/Inhabit/main/fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="220" alt="Settings and themes screen" />
 </p>
 
-Inhabit tracks actual completion times, midnight-wrapped wake/sleep drift, per-day snooze counts, and individual hydration timestamps. Switch between **Daily**, **Weekly**, and **Monthly** views to see your weighted Rhythm Score, floating sleep-wake band chart, hydration pacing strip, weekly dot matrix, and monthly squircle heatmap.
+## Features
 
-Open **Share Story** to export crisp `1080x1920` (9:16) or `1080x1350` (4:5) PNG posters straight to Instagram Stories, WhatsApp Status, or your Gallery:
+- **Habits and rolling hydration:** Track interval water windows (for example 09:00 to 23:00), daily habits, and weekday-specific routines grouped by Morning, Afternoon, Evening, and Night. Rolling timers calculate the next alert from when you actually finish or snooze.
+- **Linked routines and hold-to-complete:** Chain a habit to fire automatically after another habit finishes, and use a 2-second hold gesture on Today so scrolling never marks a habit done by mistake.
+- **Three reminder tiers:** Pick **Gentle** (standard notification with Done and Snooze actions), **Alarm** (looping sound on the alarm stream), or **Lockdown** (full-screen overlay that stays pinned until you hold 3 seconds to complete or 1 second to snooze for 10 minutes).
+- **Quiet Windows and Silent Freeze:** Add recurring **Sleep** (Drop) or **College** (Hold & Resume) schedules, toggle manual **Pause Reminders** with an optional timer, and hold alerts while your phone is on Silent or Vibrate until you switch back to Ringing.
+- **Focus Shields:** Block distracting apps using **Quiet Hours**, **Daily Cap** usage budgets, or **Earn Unlock** rules linked to a habit. Hold 3 seconds on the blocker screen for an emergency 5-minute Grace Pass (up to 2 per day).
+- **Reports and Story posters:** View Daily, Weekly, and Monthly reports with sleep and wake drift, snooze counts, hydration pacing, a weekly dot matrix, and a monthly heatmap. Export `1080x1920` (9:16) or `1080x1350` (4:5) PNG posters across Bento, Editorial, and Minimal layouts, with a toggle to hide personal task names.
+- **Themes, audio, and curiosities:** Choose from five themes (OLED, Dark, Dusk, Light, System), five color palettes plus Material You, three surface styles (Solid, Translucent, Liquid Glass), four font options with tabular numbers, three synthesized sound banks (Droplet, Wood, Glass), a home screen hydration widget, and a few hidden interactions to discover along the way.
 
-* **Three Layouts**: **Editorial** (open state-first layout with hairline strip), **Bento** (borderless 60/40 tonal tiles with vertical hydration bar), and **Minimal** (full-bleed backdrop with compact telemetry pills).
-* **Four Aesthetics**: **Obsidian**, **Glass**, **Paper**, and **Tonal** (derived from your active app palette or Material You color).
-* **Privacy Toggle**: Turn off **Show task names** to keep all scores and charts while hiding personal habit titles.
+## Permissions Explained
 
-## Install
+Every special permission in Inhabit is optional and requested only for the features that need it:
 
-Download the signed `Inhabit-v1.3.0.apk` from [GitHub Releases](https://github.com/shreyansh-deb/Inhabit/releases/latest) for Android 8.0 through Android 15 (API 26 to 35).
+- **Notifications (`POST_NOTIFICATIONS`):** Delivers gentle habit reminders, alarm controls, and optional update alerts.
+- **Exact Alarms (`SCHEDULE_EXACT_ALARM`):** Fires reminders on the exact minute instead of letting Android defer them.
+- **Full-Screen Intents (`USE_FULL_SCREEN_INTENT`):** Wakes the screen for Lockdown reminders when the phone is locked.
+- **Display Over Apps (`SYSTEM_ALERT_WINDOW`):** Keeps Lockdown reminders and Focus Shield blockers pinned over other apps.
+- **Usage Access (`PACKAGE_USAGE_STATS`):** Detects when a shielded app opens and counts usage toward Daily Cap limits.
+- **Unrestricted Battery (optional):** Prevents the system from pausing scheduled alarms, Lockdown, or Focus Shields in the background.
 
-Inhabit uses the package ID `com.inhabit.app`, so it installs alongside older `com.cadence.routine` builds without overwriting them.
+### Android 13+ Restricted Settings
 
-### Sideloading on Android 13+: Allow Restricted Settings
+When installing an APK outside Google Play, Android blocks **Display Over Apps** and **Usage Access** until you allow restricted settings:
 
-Android restricts **Display Over Apps** and **Usage Access** for manually installed APKs. Open **Settings -> Permissions** in Inhabit for a step-by-step helper, or allow it manually:
+1. Open **Settings -> Apps -> Inhabit**.
+2. Tap the three-dot menu in the top-right corner and select **Allow restricted settings**.
+3. Return to Inhabit and grant the permissions you want under **Settings -> Permissions**.
 
-1. Open **Settings -> Apps -> Inhabit** (*App Info*).
-2. Open the three-dot menu in the top-right corner and tap **Allow restricted settings**.
-3. Return to Inhabit and grant **Display Over Apps** and **Usage Access**.
+## Offline Backup & Privacy
 
-## Tech Stack
+Inhabit stores all habits, completion logs, hydration timestamps, snooze events, quiet schedules, focus shields, and settings locally in Room and DataStore. There is no account system, analytics SDK, or cloud server.
 
-* Kotlin 2, Jetpack Compose, Material 3, G2 Continuous Curvature shapes
-* Room (KSP, versioned schema exports), Jetpack DataStore, WorkManager, Jetpack Glance
-* Custom AGSL RuntimeShaders (Android 13+) and Haze backdrop blur
-* Synthesized 44.1 kHz PCM WAV audio via SoundPool and AudioTrack (`USAGE_ALARM`)
-* Pure Android Canvas high-resolution Story PNG renderer with `FileProvider` and `MediaStore`
+Open **Settings -> Updates & Guide -> Backup & Restore** to export your data as a local JSON file through Android's system file picker, or restore from a previous backup after previewing what will be replaced.
 
-## Build From Source
+Network access is used only if you check for new releases under **Settings -> Updates & Guide** (or enable quiet update notifications).
+
+## Building from Source
 
 ```bash
 git clone https://github.com/shreyansh-deb/Inhabit.git
@@ -85,8 +74,10 @@ cd Inhabit
 ./gradlew assembleDebug
 ```
 
-Release builds load `keystore.properties` if present in the project root, or fall back to the local Android debug keystore for personal testing.
+Release builds read `keystore.properties` from the project root when present, or fall back to the local Android debug keystore for personal testing.
 
-## License
+## Releases
+
+Download the signed `Inhabit-v1.4.0.apk` from [GitHub Releases](https://github.com/shreyansh-deb/Inhabit/releases/latest) for Android 8.0 through Android 15 (API 26 to 35).
 
 Licensed under the [MIT License](LICENSE).

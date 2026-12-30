@@ -78,6 +78,8 @@ import com.inhabit.app.core.designsystem.LocalInhabitFontFamily
 import com.inhabit.app.core.designsystem.LocalInhabitFontScale
 import com.inhabit.app.core.designsystem.LocalInhabitMotion
 import com.inhabit.app.core.designsystem.ScallopedCookieShape
+import com.inhabit.app.core.designsystem.motion.SyncedAccordionCard
+import com.inhabit.app.core.designsystem.motion.snappyResize
 import com.inhabit.app.core.designsystem.inhabitTabularMetricStyle
 import com.inhabit.app.core.designsystem.components.ExpressiveSwitch
 import com.inhabit.app.core.designsystem.components.habitIconFor
@@ -316,12 +318,7 @@ fun AddEditHabitSheet(
                         color = colors.sheetField,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .animateContentSize(
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMediumLow,
-                                ),
-                            ),
+                            .snappyResize(),
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
@@ -673,87 +670,47 @@ fun AddEditHabitSheet(
             }
 
             // Collapsible More options: linked habit chaining
-            Surface(
-                shape = G2RoundedCornerShape(24.dp),
-                color = colors.sheetField,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .animateContentSize(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMediumLow,
-                        ),
-                    ),
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                soundEngine.playSoftTap()
-                                moreOptionsExpanded = !moreOptionsExpanded
-                            }
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.weight(1f),
+            SyncedAccordionCard(
+                expanded = moreOptionsExpanded,
+                onToggle = {
+                    soundEngine.playSoftTap()
+                    moreOptionsExpanded = !moreOptionsExpanded
+                },
+                containerColor = colors.sheetField,
+                cornerRadius = 24.dp,
+                bodySpacing = 14.dp,
+                headerContent = {
+                    Icon(
+                        imageVector = Icons.Rounded.Link,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = "More options",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    if (linkedParentId != null) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Link,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp),
-                            )
                             Text(
-                                text = "More options",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                text = "+${linkedDelayMinutes}m",
+                                style = inhabitTabularMetricStyle(
+                                    fontFamily = fontFamily,
+                                    sizeSp = 11f,
+                                    fontScale = fontScale,
+                                    weight = FontWeight.SemiBold,
+                                ),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                             )
-                            if (linkedParentId != null) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                ) {
-                                    Text(
-                                        text = "+${linkedDelayMinutes}m",
-                                        style = inhabitTabularMetricStyle(
-                                            fontFamily = fontFamily,
-                                            sizeSp = 11f,
-                                            fontScale = fontScale,
-                                            weight = FontWeight.SemiBold,
-                                        ),
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    )
-                                }
-                            }
                         }
-                        Icon(
-                            imageVector = if (moreOptionsExpanded) {
-                                Icons.Rounded.KeyboardArrowUp
-                            } else {
-                                Icons.Rounded.KeyboardArrowDown
-                            },
-                            contentDescription = if (moreOptionsExpanded) "Collapse options" else "Expand options",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
-
-                    AnimatedVisibility(
-                        visible = moreOptionsExpanded,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically(),
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
+                },
+                bodyContent = {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
                                     text = "Note",
@@ -1157,10 +1114,8 @@ fun AddEditHabitSheet(
                                     }
                                 }
                             }
-                        }
-                    }
-                }
-            }
+                        },
+            )
 
             val buildHabitEntity = { resolvedTitle: String ->
                 val finalTarget = if (frequency == FrequencyType.INTERVAL) {

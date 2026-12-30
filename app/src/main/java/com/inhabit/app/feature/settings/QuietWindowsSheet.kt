@@ -84,6 +84,8 @@ import com.inhabit.app.core.designsystem.ScallopedCookieShape
 import com.inhabit.app.core.designsystem.inhabitTabularMetricStyle
 import com.inhabit.app.core.designsystem.components.ExpressiveSwitch
 import com.inhabit.app.core.designsystem.components.tactilePressScale
+import com.inhabit.app.core.designsystem.motion.SyncedAccordionCard
+import com.inhabit.app.core.designsystem.motion.VelocityTiltDraggableList
 import com.inhabit.app.data.local.HabitEntity
 import com.inhabit.app.data.local.entity.QuietAfterWindowPolicy
 import com.inhabit.app.data.local.entity.QuietWindowEntity
@@ -351,6 +353,7 @@ fun QuietWindowsSheet(
     onToggleWindow: (Long, Boolean) -> Unit,
     onSaveWindow: (QuietWindowEntity) -> Unit,
     onDeleteWindow: (Long) -> Unit,
+    onReorderWindows: (List<Long>) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val colors = LocalInhabitColors.current
@@ -360,6 +363,7 @@ fun QuietWindowsSheet(
 
     var editingWindow by remember { mutableStateOf<QuietWindowEntity?>(null) }
     var showHowItWorks by remember { mutableStateOf(false) }
+    var orderedWindows by remember(windows) { mutableStateOf(windows) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -443,66 +447,37 @@ fun QuietWindowsSheet(
                         }
                     }
 
-                    Surface(
-                        shape = G2RoundedCornerShape(20.dp),
-                        color = colors.sheetField,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .animateContentSize(
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMediumLow,
-                                ),
-                            ),
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        soundEngine.playSoftTap()
-                                        showHowItWorks = !showHowItWorks
-                                    }
-                                    .padding(horizontal = 15.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Text(
-                                    text = "How this works",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Icon(
-                                    imageVector = if (showHowItWorks) {
-                                        Icons.Rounded.KeyboardArrowUp
-                                    } else {
-                                        Icons.Rounded.KeyboardArrowDown
-                                    },
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            AnimatedVisibility(
-                                visible = showHowItWorks,
-                                enter = fadeIn() + expandVertically(),
-                                exit = fadeOut() + shrinkVertically(),
-                            ) {
-                                Text(
-                                    text = "Drop (Sleep): deletes missed alarms and snoozes so nothing wakes you. Hold & Resume (College): saves reminders and fires them when class ends.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(start = 15.dp, end = 15.dp, bottom = 13.dp),
-                                )
-                            }
-                        }
-                    }
+                    SyncedAccordionCard(
+                        expanded = showHowItWorks,
+                        onToggle = {
+                            soundEngine.playSoftTap()
+                            showHowItWorks = !showHowItWorks
+                        },
+                        containerColor = colors.sheetField,
+                        cornerRadius = 20.dp,
+                        headerPaddingHorizontal = 15.dp,
+                        headerPaddingVertical = 12.dp,
+                        headerContent = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = "How this works",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        },
+                        bodyContent = {
+                            Text(
+                                text = "Drop (Sleep): deletes missed alarms and snoozes so nothing wakes you. Hold & Resume (College): saves reminders and fires them when class ends.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                    )
 
                     if (windows.isEmpty()) {
                         Surface(
@@ -510,15 +485,131 @@ fun QuietWindowsSheet(
                             color = colors.sheetField,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(
-                                text = "No schedules yet. Tap Add Schedule to create Sleep or College quiet hours.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Column(
                                 modifier = Modifier.padding(18.dp),
-                            )
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text(
+                                    text = "No schedules yet. Pick a preset or add your own quiet hours.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    val sleepInteraction = remember { MutableInteractionSource() }
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .tactilePressScale(interactionSource = sleepInteraction)
+                                            .clip(CircleShape)
+                                            .clickable(
+                                                interactionSource = sleepInteraction,
+                                                indication = null,
+                                            ) {
+                                                soundEngine.playToggle(true)
+                                                onSaveWindow(
+                                                    QuietWindowEntity(
+                                                        id = 0L,
+                                                        name = "Sleep",
+                                                        iconKey = QuietWindowEntity.ICON_BEDTIME,
+                                                        startMinuteOfDay = 23 * 60 + 30,
+                                                        endMinuteOfDay = 7 * 60,
+                                                        daysOfWeekMask = 127,
+                                                        afterWindowPolicy = QuietAfterWindowPolicy.DROP.name,
+                                                        isEnabled = true,
+                                                    ),
+                                                )
+                                            },
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Bedtime,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                            Text(
+                                                text = "Sleep 23:30–07:00",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+
+                                    val collegeInteraction = remember { MutableInteractionSource() }
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = colors.sheetContainer,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .tactilePressScale(interactionSource = collegeInteraction)
+                                            .clip(CircleShape)
+                                            .clickable(
+                                                interactionSource = collegeInteraction,
+                                                indication = null,
+                                            ) {
+                                                soundEngine.playToggle(true)
+                                                onSaveWindow(
+                                                    QuietWindowEntity(
+                                                        id = 0L,
+                                                        name = "College",
+                                                        iconKey = QuietWindowEntity.ICON_SCHOOL,
+                                                        startMinuteOfDay = 9 * 60,
+                                                        endMinuteOfDay = 16 * 60,
+                                                        daysOfWeekMask = 31,
+                                                        afterWindowPolicy = QuietAfterWindowPolicy.HOLD_AND_RESUME.name,
+                                                        isEnabled = true,
+                                                    ),
+                                                )
+                                            },
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.School,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                            Text(
+                                                text = "College 09:00–16:00",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     } else {
-                        windows.forEach { window ->
+                        VelocityTiltDraggableList(
+                            items = orderedWindows,
+                            itemKey = { it.id },
+                            onSwap = { _, _ -> },
+                            onDragSettled = { reordered ->
+                                orderedWindows = reordered
+                                val newIds = reordered.map { it.id }
+                                if (newIds != windows.map { it.id }) {
+                                    onReorderWindows(newIds)
+                                }
+                            },
+                            onDetentTick = { soundEngine.playDetentTick() },
+                            cornerRadius = 22.dp,
+                            spacing = 12.dp,
+                        ) { window, _ ->
                             val policy = window.resolvedPolicy()
                             val interaction = remember { MutableInteractionSource() }
                             Surface(

@@ -64,6 +64,8 @@ import com.inhabit.app.core.designsystem.inhabitTabularMetricStyle
 import com.inhabit.app.core.designsystem.components.ExpressiveSwitch
 import com.inhabit.app.core.designsystem.components.tactilePressScale
 import com.inhabit.app.core.designsystem.fontFamilyFor
+import com.inhabit.app.core.designsystem.motion.AmbientHueBadge
+import com.inhabit.app.core.designsystem.motion.snappyResize
 import com.inhabit.app.data.preferences.AccentPalette
 import com.inhabit.app.data.preferences.AppFont
 import com.inhabit.app.data.preferences.DockStyle
@@ -254,7 +256,9 @@ fun AppearanceSheet(
                 Surface(
                     shape = G2RoundedCornerShape(22.dp),
                     color = colors.sheetField,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .snappyResize(),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -348,7 +352,9 @@ fun AppearanceSheet(
                 Surface(
                     shape = G2RoundedCornerShape(22.dp),
                     color = colors.sheetField,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .snappyResize(),
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -447,11 +453,17 @@ fun AppearanceSheet(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(
-                                        text = "Dev micro-blur",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            text = "Micro-blur",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        AmbientHueBadge(text = "Dev")
+                                    }
                                     Text(
                                         text = if (activeBlur <= 0f) {
                                             "Off"

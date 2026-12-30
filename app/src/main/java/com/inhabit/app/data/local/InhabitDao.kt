@@ -49,6 +49,9 @@ interface InhabitDao {
     @Query("UPDATE habits SET linkedParentHabitId = NULL WHERE linkedParentHabitId = :parentHabitId")
     suspend fun clearParentLinkForChildren(parentHabitId: Long)
 
+    @Query("UPDATE habits SET sortOrder = :sortOrder WHERE id = :habitId")
+    suspend fun updateHabitSortOrder(habitId: Long, sortOrder: Int)
+
     @Query("DELETE FROM habits WHERE id = :habitId")
     suspend fun deleteHabitById(habitId: Long)
 
@@ -105,6 +108,9 @@ interface InhabitDao {
 
     @Query("SELECT * FROM snooze_events ORDER BY dateKey DESC")
     fun observeAllSnoozeEvents(): Flow<List<SnoozeEventEntity>>
+
+    @Query("SELECT * FROM snooze_events ORDER BY dateKey DESC")
+    suspend fun getAllSnoozeEventsOnce(): List<SnoozeEventEntity>
 
     @Query("SELECT * FROM snooze_events WHERE habitId = :habitId AND dateKey = :dateKey LIMIT 1")
     suspend fun getSnoozeEventForHabitDate(habitId: Long, dateKey: String): SnoozeEventEntity?

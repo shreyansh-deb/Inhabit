@@ -307,4 +307,77 @@ class ReportAggregatorTest {
             assertTrue(r.hydrationLogged > 0)
         }
     }
+
+    @Test
+    fun weeklyAndMonthlyHydrationBucketsAggregateEntireWindowIncludingLegacyHabitIds() {
+        val anchor = LocalDate.of(2026, 12, 28) // Monday of week Dec 28..Jan 3; inside Dec 2026
+        val dec10 = LocalDate.of(2026, 12, 10)
+        val dec18 = LocalDate.of(2026, 12, 18)
+        val dec21 = LocalDate.of(2026, 12, 21) // Monday of prev week
+        val dec25 = LocalDate.of(2026, 12, 25) // Friday of prev week
+
+        val water = HabitEntity(
+            id = 10L,
+            title = "Hydration",
+            iconKey = HabitIconKey.WATER.name,
+            frequencyType = FrequencyType.INTERVAL.name,
+            startTimeMinutes = 8 * 60,
+            endTimeMinutes = 22 * 60,
+            targetCount = 6,
+            routineRole = RoutineRole.HYDRATION.name,
+        )
+
+        val events = listOf(
+            // Earlier in Dec (outside Dec 21-27 week, inside Dec month): 1 morning, 1 afternoon
+            HydrationEventEntity(1L, 10L, dec10.toString(), dec10.atTime(8, 30).atZone(utc).toInstant().toEpochMilli()),
+            HydrationEventEntity(2L, 999L, dec18.toString(), dec18.atTime(14, 0).atZone(utc).toInstant().toEpochMilli()),
+            // Week Dec 21-27: 2 morning, 2 afternoon, 1 evening (one under legacy habitId=999L)
+            HydrationEventEntity(3L, 10L, dec21.toString(), dec21.atTime(7, 45).atZone(utc).toInstant().toEpochMilli()),
+            HydrationEventEntity(4L, 10L, dec21.toString(), dec21.atTime(13, 15).atZone(utc).toInstant().toEpochMilli()),
+            HydrationEventEntity(5L, 999L, dec25.toString(), dec25.atTime(9, 20).atZone(utc).toInstant().toEpochMilli()),
+            HydrationEventEntity(6L, 10L, dec25.toString(), dec25.atTime(15, 45).atZone(utc).toInstant().toEpochMilli()),
+            HydrationEventEntity(7L, 10L, dec25.toString(), dec25.atTime(19, 10).atZone(utc).toInstant().toEpochMilli()),
+            // Anchor day Dec 28 (outside Dec 21-27 week, inside Dec month): 1 evening
+            HydrationEventEntity(8L, 10L, anchor.toString(), anchor.atTime(20, 0).atZone(utc).toInstant().toEpochMilli()),
+        )
+
+        // Logs include extra historical count without per-glass timestamps
+        val logs = listOf(
+            HabitLogEntity(habitId = 10L, dateKey = dec10.toString(), completedCount = 5, isCompleted = false),
+            HabitLogEntity(habitId = 10L, dateKey = dec25.toString(), completedCount = 4, isCompleted = false),
+        )
+
+        val weekly = ReportAggregator.buildReport(
+            period = ReportPeriod.WEEKLY,
+            anchorDate = dec25,
+            today = anchor,
+            habits = listOf(water),
+            logs = logs,
+            hydrationEvents = events,
+            zoneId = utc,
+        )
+        assertEquals(2, weekly.hydrationBuckets.morning)
+        assertEquals(2, weekly.hydrationBuckets.afternoon)
+        assertEquals(1, weekly.hydrationBuckets.evening)
+        assertEquals(5, weekly.hydrationBuckets.total)
+
+        val monthly = ReportAggregator.buildReport(
+            period = ReportPeriod.MONTHLY,
+            anchorDate = anchor,
+            today = anchor,
+            habits = listOf(water),
+            logs = logs,
+            hydrationEvents = events,
+            zoneId = utc,
+        )
+        assertEquals(3, monthly.hydrationBuckets.morning)
+        assertEquals(3, monthly.hydrationBuckets.afternoon)
+        assertEquals(2, monthly.hydrationBuckets.evening)
+        assertEquals(8, monthly.hydrationBuckets.total)
+
+        val dec25Cell = monthly.heatmapCells.first { it.date == dec25 }
+        assertEquals(4, dec25Cell.hydrationLogged)
+        assertEquals(6, dec25Cell.hydrationTarget)
+        assertEquals(1, dec25Cell.scheduledTasks)
+    }
 }

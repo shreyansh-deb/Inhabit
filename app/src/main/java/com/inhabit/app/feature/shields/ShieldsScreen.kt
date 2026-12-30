@@ -87,6 +87,8 @@ import com.inhabit.app.core.designsystem.components.SurfaceBentoCard
 import com.inhabit.app.core.designsystem.components.TonalBentoCard
 import com.inhabit.app.core.designsystem.components.inhabitItemPlacement
 import com.inhabit.app.core.designsystem.components.tactilePressScale
+import com.inhabit.app.core.designsystem.motion.AnchoredBadgeBox
+import com.inhabit.app.core.designsystem.motion.SyncedAccordionCard
 import com.inhabit.app.core.permissions.BatteryOptimizationHelper
 import com.inhabit.app.core.permissions.InhabitPermissions
 import com.inhabit.app.core.permissions.RestrictedPermissionTarget
@@ -268,14 +270,28 @@ fun ShieldsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier.weight(1f),
                             ) {
-                                ScallopedHaloBadge(
-                                    icon = Icons.Rounded.Shield,
-                                    badgeColor = spec.pillContainer,
-                                    iconTint = spec.onPill,
-                                    haloColor = spec.pillContainer,
-                                    badgeSize = 46.dp,
-                                    iconSize = 21.dp,
-                                )
+                                AnchoredBadgeBox(
+                                    showBadge = activeRulesCount > 0 && permissionsReady,
+                                    restingOffsetX = 2.dp,
+                                    restingOffsetY = (-2).dp,
+                                    badge = {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(10.dp)
+                                                .clip(CircleShape)
+                                                .background(spec.onContainer),
+                                        )
+                                    },
+                                ) {
+                                    ScallopedHaloBadge(
+                                        icon = Icons.Rounded.Shield,
+                                        badgeColor = spec.pillContainer,
+                                        iconTint = spec.onPill,
+                                        haloColor = spec.pillContainer,
+                                        badgeSize = 46.dp,
+                                        iconSize = 21.dp,
+                                    )
+                                }
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
                                         text = when {
@@ -428,70 +444,98 @@ fun ShieldsScreen(
                 }
             }
 
-            if (shieldsIntroDismissed) {
-                item(key = "shields_how_it_works_collapsed", contentType = "help_toggle") {
-                    Surface(
-                        shape = G2RoundedCornerShape(20.dp),
-                        color = colors.card,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(G2RoundedCornerShape(20.dp))
-                            .clickable {
-                                soundEngine.playSoftTap()
-                                onSetShieldsIntroDismissed(false)
-                            },
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            item(key = "shields_how_it_works_accordion", contentType = "help_accordion") {
+                val createInteraction = remember { MutableInteractionSource() }
+                SyncedAccordionCard(
+                    expanded = !shieldsIntroDismissed,
+                    onToggle = {
+                        soundEngine.playSoftTap()
+                        onSetShieldsIntroDismissed(!shieldsIntroDismissed)
+                    },
+                    containerColor = colors.card,
+                    cornerRadius = 24.dp,
+                    modifier = inhabitItemPlacement(motion.animationsEnabled),
+                    headerContent = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = "How this works",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    },
+                    bodyContent = {
+                        ShieldExplainerRow(
+                            icon = Icons.Rounded.Schedule,
+                            title = "Quiet Hours",
+                            description = "Block distracting apps automatically during set hours (e.g., 11:30 PM - 7:00 AM).",
+                            badgeBg = MaterialTheme.colorScheme.primaryContainer,
+                            badgeFg = MaterialTheme.colorScheme.onPrimaryContainer,
+                            titleColor = MaterialTheme.colorScheme.onSurface,
+                            bodyColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        ShieldExplainerRow(
+                            icon = Icons.Rounded.Lock,
+                            title = "Earn Unlock",
+                            description = "Keeps distracting apps blocked until you finish a chosen habit.",
+                            badgeBg = MaterialTheme.colorScheme.primaryContainer,
+                            badgeFg = MaterialTheme.colorScheme.onPrimaryContainer,
+                            titleColor = MaterialTheme.colorScheme.onSurface,
+                            bodyColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        ShieldExplainerRow(
+                            icon = Icons.Rounded.Timer,
+                            title = "Daily Cap",
+                            description = "Set a daily time budget. Hit the cap, and apps pause until midnight.",
+                            badgeBg = MaterialTheme.colorScheme.primaryContainer,
+                            badgeFg = MaterialTheme.colorScheme.onPrimaryContainer,
+                            titleColor = MaterialTheme.colorScheme.onSurface,
+                            bodyColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Surface(
+                            shape = G2RoundedCornerShape(16.dp),
+                            color = colors.nestedPill,
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp),
-                            )
                             Text(
-                                text = "How this works",
-                                style = MaterialTheme.typography.titleSmall,
+                                text = "Need an app urgently? Hold 3s on any shield for a 5-minute Grace Pass.",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                                 color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = "Show examples",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                             )
                         }
-                    }
-                }
-            } else {
-                item(key = "shields_intro_explainer", contentType = "intro_card") {
-                    AnimatedVisibility(
-                        visible = !shieldsIntroDismissed,
-                        enter = fadeIn(tween(200)) + expandVertically(),
-                        exit = fadeOut(tween(150)) + shrinkVertically(),
-                    ) {
-                        ShieldsHowItWorksCard(
-                            soundEngine = soundEngine,
-                            onCreateFirstShield = {
+                        Button(
+                            onClick = {
                                 soundEngine.playSoftTap()
                                 onSetShieldsIntroDismissed(true)
                                 editingRule = null
                                 useGuidedPreset = true
                                 showCreateSheet = true
                             },
-                            onDismiss = {
-                                soundEngine.playSoftTap()
-                                onSetShieldsIntroDismissed(true)
-                            },
-                            modifier = inhabitItemPlacement(motion.animationsEnabled),
-                        )
-                    }
-                }
+                            interactionSource = createInteraction,
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .tactilePressScale(interactionSource = createInteraction),
+                        ) {
+                            Text(
+                                text = "Create Your First Shield",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    },
+                )
             }
 
             if (rules.isEmpty()) {
@@ -754,127 +798,6 @@ fun ShieldsScreen(
             soundEngine = soundEngine,
             onDismiss = { restrictedGuideTarget = null },
         )
-    }
-}
-
-@Composable
-private fun ShieldsHowItWorksCard(
-    soundEngine: InhabitSoundEngine,
-    onCreateFirstShield: () -> Unit,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val createInteraction = remember { MutableInteractionSource() }
-    val dismissInteraction = remember { MutableInteractionSource() }
-
-    TonalBentoCard(
-        tone = HabitColorTone.ROYAL_BLUE,
-        cornerRadius = 28.dp,
-        watermarkShape = ScallopedCookieShape(lobes = 8, depthFraction = 0.12f),
-        modifier = modifier,
-    ) { spec ->
-        Column(
-            modifier = Modifier.padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(
-                text = "How this works",
-                style = MaterialTheme.typography.headlineSmall,
-                color = spec.onContainer,
-            )
-
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ShieldExplainerRow(
-                    icon = Icons.Rounded.Schedule,
-                    title = "Quiet Hours",
-                    description = "Block distracting apps automatically during set hours (e.g., 11:30 PM - 7:00 AM).",
-                    badgeBg = spec.pillContainer,
-                    badgeFg = spec.onPill,
-                    titleColor = spec.onContainer,
-                    bodyColor = spec.subtleText,
-                )
-                ShieldExplainerRow(
-                    icon = Icons.Rounded.Lock,
-                    title = "Earn Unlock",
-                    description = "Earn Unlock: keeps distracting apps blocked until you finish a chosen habit.",
-                    badgeBg = spec.pillContainer,
-                    badgeFg = spec.onPill,
-                    titleColor = spec.onContainer,
-                    bodyColor = spec.subtleText,
-                )
-                ShieldExplainerRow(
-                    icon = Icons.Rounded.Timer,
-                    title = "Daily Cap",
-                    description = "Set a daily time budget. Hit the cap, and apps pause until midnight.",
-                    badgeBg = spec.pillContainer,
-                    badgeFg = spec.onPill,
-                    titleColor = spec.onContainer,
-                    bodyColor = spec.subtleText,
-                )
-            }
-
-            Surface(
-                shape = G2RoundedCornerShape(16.dp),
-                color = spec.onContainer.copy(alpha = 0.10f),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = "Need an app urgently? Hold 3s on any shield for a 5-minute Grace Pass.",
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                    color = spec.onContainer,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Button(
-                    onClick = {
-                        soundEngine.playSoftTap()
-                        onCreateFirstShield()
-                    },
-                    interactionSource = createInteraction,
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = spec.pillContainer,
-                        contentColor = spec.onPill,
-                    ),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .tactilePressScale(interactionSource = createInteraction),
-                ) {
-                    Text(
-                        text = "Create Your First Shield",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                Surface(
-                    shape = CircleShape,
-                    color = spec.onContainer.copy(alpha = 0.14f),
-                    modifier = Modifier
-                        .tactilePressScale(interactionSource = dismissInteraction)
-                        .clip(CircleShape)
-                        .clickable(
-                            interactionSource = dismissInteraction,
-                            indication = null,
-                            onClick = onDismiss,
-                        ),
-                ) {
-                    Text(
-                        text = "Got it",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = spec.onContainer,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    )
-                }
-            }
-        }
     }
 }
 

@@ -17,7 +17,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
 import com.inhabit.app.R
@@ -40,8 +39,8 @@ import kotlin.math.sin
 import kotlin.math.tan
 
 enum class StoryLayout(val label: String) {
-    EDITORIAL("Editorial"),
     BENTO("Bento"),
+    EDITORIAL("Editorial"),
     MINIMAL("Minimal"),
 }
 
@@ -126,8 +125,14 @@ data class StoryTypefaces(
 internal data class StoryPalette(
     val bgTop: Int,
     val bgBottom: Int,
-    val surface: Int,
-    val surfaceElevated: Int,
+    val heroFill: Int,
+    val heroFillEnd: Int,
+    val sleepFill: Int,
+    val sleepFillEnd: Int,
+    val hydrationFill: Int,
+    val hydrationFillEnd: Int,
+    val routineFill: Int,
+    val innerChip: Int,
     val rimTop: Int,
     val rimBottom: Int,
     val hasSpecularRim: Boolean,
@@ -137,13 +142,19 @@ internal data class StoryPalette(
     val inkMuted: Int,
     val accent: Int,
     val accentSoft: Int,
+    val sleepAccent: Int,
+    val hydroAccent: Int,
     val hitColor: Int,
+    val lateColor: Int,
     val trackBg: Int,
     val auraOne: Int?,
     val auraTwo: Int?,
     val grainAlpha: Int,
     val isLight: Boolean,
 )
+
+private enum class PosterIconKind { MOON, DROPLET, CHECKLIST }
+private enum class WatermarkKind { SCALLOP, CLOVER, PENTAGON }
 
 private fun blendColor(a: Int, b: Int, ratio: Float): Int {
     val t = ratio.coerceIn(0f, 1f)
@@ -159,113 +170,144 @@ private fun withAlpha(color: Int, alpha: Int): Int =
 
 internal fun paletteFor(theme: StoryTheme, tonalSeed: StoryTonalSeed): StoryPalette = when (theme) {
     StoryTheme.OBSIDIAN -> StoryPalette(
-        bgTop = 0xFF000000.toInt(),
-        bgBottom = 0xFF050508.toInt(),
-        surface = 0xFF14141C.toInt(),
-        surfaceElevated = 0xFF1D1D28.toInt(),
-        rimTop = Color.TRANSPARENT,
-        rimBottom = Color.TRANSPARENT,
-        hasSpecularRim = false,
-        divider = 0x16FFFFFF,
+        bgTop = 0xFF050508.toInt(),
+        bgBottom = 0xFF08090F.toInt(),
+        heroFill = 0xFF13141E.toInt(),
+        heroFillEnd = 0xFF0E0F18.toInt(),
+        sleepFill = 0xFF13141E.toInt(),
+        sleepFillEnd = 0xFF101322.toInt(),
+        hydrationFill = 0xFF13141E.toInt(),
+        hydrationFillEnd = 0xFF0E1A1A.toInt(),
+        routineFill = 0xFF13141E.toInt(),
+        innerChip = 0x1EFFFFFF,
+        rimTop = 0x2EFFFFFF,
+        rimBottom = 0x06FFFFFF,
+        hasSpecularRim = true,
+        divider = 0x1AFFFFFF,
         inkPrimary = 0xFFF5F4F0.toInt(),
-        inkSecondary = 0xFFB0B2BF.toInt(),
-        inkMuted = 0xFF707382.toInt(),
+        inkSecondary = 0xFFB8BAD0.toInt(),
+        inkMuted = 0xFF7C8098.toInt(),
         accent = tonalSeed.primaryArgb,
-        accentSoft = withAlpha(tonalSeed.primaryArgb, 52),
+        accentSoft = withAlpha(tonalSeed.primaryArgb, 48),
+        sleepAccent = 0xFFAAB8FF.toInt(),
+        hydroAccent = 0xFF6CE3CE.toInt(),
         hitColor = 0xFF56D697.toInt(),
-        trackBg = 0x1FFFFFFF,
-        auraOne = withAlpha(tonalSeed.primaryContainerArgb, 78),
-        auraTwo = withAlpha(tonalSeed.promoArgb, 42),
-        grainAlpha = 11,
+        lateColor = 0xFFFF6D84.toInt(),
+        trackBg = 0x22FFFFFF,
+        auraOne = withAlpha(tonalSeed.primaryContainerArgb, 92),
+        auraTwo = withAlpha(tonalSeed.promoArgb, 68),
+        grainAlpha = 10,
         isLight = false,
     )
 
     StoryTheme.GLASS -> StoryPalette(
-        bgTop = 0xFF171B36.toInt(),
-        bgBottom = 0xFF080A15.toInt(),
-        surface = 0x20FFFFFF,
-        surfaceElevated = 0x2CFFFFFF,
-        rimTop = 0x38FFFFFF,
-        rimBottom = 0x0DFFFFFF,
+        bgTop = 0xFF111328.toInt(),
+        bgBottom = 0xFF080A14.toInt(),
+        heroFill = 0x22FFFFFF,
+        heroFillEnd = 0x14FFFFFF,
+        sleepFill = 0x2C1E3A7A,
+        sleepFillEnd = 0x18162B5E,
+        hydrationFill = 0x2C1A5C52,
+        hydrationFillEnd = 0x18124039,
+        routineFill = 0x1BFFFFFF,
+        innerChip = 0x20FFFFFF,
+        rimTop = 0x42FFFFFF,
+        rimBottom = 0x10FFFFFF,
         hasSpecularRim = true,
-        divider = 0x1EFFFFFF,
+        divider = 0x22FFFFFF,
         inkPrimary = 0xFFFAFAFF.toInt(),
-        inkSecondary = 0xFFCDD0E6.toInt(),
-        inkMuted = 0xFF8C90B0.toInt(),
-        accent = 0xFFD9DCFF.toInt(),
-        accentSoft = 0x33D9DCFF,
-        hitColor = 0xFF79E4B4.toInt(),
-        trackBg = 0x24FFFFFF,
-        auraOne = 0x704B51D4,
-        auraTwo = 0x586E2B86,
+        inkSecondary = 0xFFD0D3EB.toInt(),
+        inkMuted = 0xFF969BBD.toInt(),
+        accent = 0xFFB4B8FF.toInt(),
+        accentSoft = 0x38B4B8FF,
+        sleepAccent = 0xFFCBD4FF.toInt(),
+        hydroAccent = 0xFF8EF0DD.toInt(),
+        hitColor = 0xFF78E3AF.toInt(),
+        lateColor = 0xFFFF7A90.toInt(),
+        trackBg = 0x26FFFFFF,
+        auraOne = 0x7A4B51D4,
+        auraTwo = 0x626E2B86,
         grainAlpha = 7,
         isLight = false,
     )
 
     StoryTheme.PAPER -> StoryPalette(
-        bgTop = 0xFFF6F4EF.toInt(),
-        bgBottom = 0xFFECE8DF.toInt(),
-        surface = 0xFFE9E4DA.toInt(),
-        surfaceElevated = 0xFFFDFCF9.toInt(),
+        bgTop = 0xFFF5F4EF.toInt(),
+        bgBottom = 0xFFEEECE5.toInt(),
+        heroFill = 0xFFE9E7F7.toInt(),
+        heroFillEnd = 0xFFDFDCF3.toInt(),
+        sleepFill = 0xFFE4ECF8.toInt(),
+        sleepFillEnd = 0xFFD7E3F5.toInt(),
+        hydrationFill = 0xFFE1F1EE.toInt(),
+        hydrationFillEnd = 0xFFD2E9E4.toInt(),
+        routineFill = 0xFFEDEAE2.toInt(),
+        innerChip = 0xBFFFFFFF.toInt(),
         rimTop = Color.TRANSPARENT,
         rimBottom = Color.TRANSPARENT,
         hasSpecularRim = false,
-        divider = 0x1617171C,
-        inkPrimary = 0xFF17171C.toInt(),
-        inkSecondary = 0xFF50505A.toInt(),
-        inkMuted = 0xFF7E7D85.toInt(),
-        accent = blendColor(tonalSeed.primaryContainerArgb, 0xFF17171C.toInt(), 0.25f),
-        accentSoft = withAlpha(blendColor(tonalSeed.primaryContainerArgb, 0xFF17171C.toInt(), 0.25f), 32),
-        hitColor = 0xFF206B47.toInt(),
-        trackBg = 0x1917171C,
+        divider = 0x1814141A,
+        inkPrimary = 0xFF14141A.toInt(),
+        inkSecondary = 0xFF454652.toInt(),
+        inkMuted = 0xFF6E707D.toInt(),
+        accent = 0xFF4347C7.toInt(),
+        accentSoft = 0x244347C7,
+        sleepAccent = 0xFF2B4CA3.toInt(),
+        hydroAccent = 0xFF17665B.toInt(),
+        hitColor = 0xFF1E6E47.toInt(),
+        lateColor = 0xFFC73652.toInt(),
+        trackBg = 0x1814141A,
         auraOne = null,
         auraTwo = null,
-        grainAlpha = 10,
+        grainAlpha = 9,
         isLight = true,
     )
 
-    StoryTheme.TONAL -> {
-        val deepBase = blendColor(tonalSeed.primaryContainerArgb, 0xFF06070D.toInt(), 0.72f)
-        val deepAlt = blendColor(tonalSeed.promoArgb, 0xFF08080F.toInt(), 0.74f)
-        val tonalSurface = blendColor(tonalSeed.primaryContainerArgb, 0xFF0E1019.toInt(), 0.62f)
-        val tonalElevated = blendColor(tonalSeed.primaryArgb, deepBase, 0.78f)
-        val luminousInk = blendColor(tonalSeed.primaryArgb, 0xFFFFFFFF.toInt(), 0.52f)
-        StoryPalette(
-            bgTop = deepBase,
-            bgBottom = deepAlt,
-            surface = tonalSurface,
-            surfaceElevated = tonalElevated,
-            rimTop = Color.TRANSPARENT,
-            rimBottom = Color.TRANSPARENT,
-            hasSpecularRim = false,
-            divider = withAlpha(luminousInk, 34),
-            inkPrimary = 0xFFF7F7FC.toInt(),
-            inkSecondary = blendColor(luminousInk, 0xFFC4C6D6.toInt(), 0.32f),
-            inkMuted = withAlpha(luminousInk, 165),
-            accent = luminousInk,
-            accentSoft = withAlpha(luminousInk, 46),
-            hitColor = blendColor(tonalSeed.primaryArgb, 0xFF7BE8B4.toInt(), 0.45f),
-            trackBg = withAlpha(luminousInk, 42),
-            auraOne = withAlpha(tonalSeed.primaryContainerArgb, 118),
-            auraTwo = withAlpha(tonalSeed.promoArgb, 92),
-            grainAlpha = 8,
-            isLight = false,
-        )
-    }
+    StoryTheme.TONAL -> StoryPalette(
+        bgTop = 0xFF090A10.toInt(),
+        bgBottom = 0xFF090A10.toInt(),
+        heroFill = 0xFF4D1962.toInt(),
+        heroFillEnd = 0xFF39124B.toInt(),
+        sleepFill = 0xFF1A346E.toInt(),
+        sleepFillEnd = 0xFF132753.toInt(),
+        hydrationFill = 0xFF164F47.toInt(),
+        hydrationFillEnd = 0xFF0F3B35.toInt(),
+        routineFill = 0xFF171824.toInt(),
+        innerChip = 0x1FFFFFFF,
+        rimTop = Color.TRANSPARENT,
+        rimBottom = Color.TRANSPARENT,
+        hasSpecularRim = false,
+        divider = 0x1CFFFFFF,
+        inkPrimary = 0xFFF8F8FC.toInt(),
+        inkSecondary = 0xFFD9DCF0.toInt(),
+        inkMuted = 0xFFA7ACC7.toInt(),
+        accent = blendColor(tonalSeed.primaryArgb, 0xFFB4B8FF.toInt(), 0.4f),
+        accentSoft = 0x36FFFFFF,
+        sleepAccent = 0xFFB8CAFF.toInt(),
+        hydroAccent = 0xFF7DE8D5.toInt(),
+        hitColor = 0xFF7CE69B.toInt(),
+        lateColor = 0xFFFF6E86.toInt(),
+        trackBg = 0x26FFFFFF,
+        auraOne = withAlpha(0xFF4D1962.toInt(), 52),
+        auraTwo = withAlpha(0xFF164F47.toInt(), 42),
+        grainAlpha = 6,
+        isLight = false,
+    )
 }
 
 private data class ActiveMetrics(
     val hasSleepOrWake: Boolean,
     val sleepWakeHeadline: String,
     val sleepWakeSubline: String,
+    val driftLabel: String?,
+    val driftIsLate: Boolean,
     val hasHydration: Boolean,
     val hydrationHeadline: String,
     val hydrationSubline: String,
     val hydrationRatio: Float,
-    val showRoutineBlock: Boolean,
+    val hasRoutineData: Boolean,
 )
 
-private fun deriveActiveMetrics(report: InhabitReport, showTaskNames: Boolean): ActiveMetrics {
+private fun deriveActiveMetrics(report: InhabitReport): ActiveMetrics {
     val wAct = report.wakeActualAvgMin
     val sAct = report.sleepActualAvgMin
     val hasSleep = report.hasSleepOrWakeConfigured && (wAct != null || sAct != null || report.avgSleepDurationMin != null)
@@ -273,26 +315,23 @@ private fun deriveActiveMetrics(report: InhabitReport, showTaskNames: Boolean): 
         wAct != null && sAct != null -> "${ReportAggregator.formatMinute(wAct)} \u2192 ${ReportAggregator.formatMinute(sAct)}"
         wAct != null -> "Wake ${ReportAggregator.formatMinute(wAct)}"
         sAct != null -> "Sleep ${ReportAggregator.formatMinute(sAct)}"
-        else -> ""
+        else -> "Not logged"
     }
-    val sleepParts = ArrayList<String>(3)
+    val sleepParts = ArrayList<String>(2)
     report.avgSleepDurationMin?.let { sleepParts.add(ReportAggregator.formatDuration(it)) }
-    val drift = report.wakeDriftAvgMin ?: report.sleepDriftAvgMin
-    if (drift != null) {
-        sleepParts.add(if (drift == 0) "On time" else ReportAggregator.formatDrift(drift))
-    }
     val totalSleepSnoozes = report.wakeSnoozes + report.sleepSnoozes
     if (totalSleepSnoozes > 0) {
         sleepParts.add("$totalSleepSnoozes snooze${if (totalSleepSnoozes == 1) "" else "s"}")
     }
+    val drift = report.wakeDriftAvgMin ?: report.sleepDriftAvgMin
+    val driftLabel = drift?.let { if (it == 0) "On time" else ReportAggregator.formatDrift(it) }
+    val driftIsLate = drift != null && drift > 10
 
-    val hasHydro = report.hasHydrationConfigured &&
-        report.hydrationTarget > 0 &&
-        (report.hydrationLogged > 0 || report.hydrationGoalHitDays > 0)
-    val hydroHeadline = "${report.hydrationLogged}/${report.hydrationTarget} glasses"
+    val hasHydro = report.hasHydrationConfigured && report.hydrationTarget > 0
+    val hydroHeadline = "${report.hydrationLogged}/${report.hydrationTarget}"
     val hydroParts = ArrayList<String>(2)
     report.hydrationAvgGapMin?.let { hydroParts.add("${ReportAggregator.formatDuration(it)} avg gap") }
-    if (report.period != ReportPeriod.DAILY && report.hydrationGoalHitDays > 0) {
+    if (report.period != ReportPeriod.DAILY && report.hydrationTotalDays > 0) {
         hydroParts.add("${report.hydrationGoalHitDays}/${report.hydrationTotalDays} goal days")
     }
     val hydroRatio = if (report.hydrationTarget > 0) {
@@ -302,24 +341,26 @@ private fun deriveActiveMetrics(report: InhabitReport, showTaskNames: Boolean): 
     val hasRoutineData = when (report.period) {
         ReportPeriod.DAILY -> report.dailyTasks.isNotEmpty()
         ReportPeriod.WEEKLY -> report.habitMatrix.isNotEmpty()
-        ReportPeriod.MONTHLY -> report.heatmapCells.any { !it.isFuture && it.rhythmScore != null }
+        ReportPeriod.MONTHLY -> report.heatmapCells.any { !it.isFuture }
     }
 
     return ActiveMetrics(
         hasSleepOrWake = hasSleep,
         sleepWakeHeadline = sleepHeadline,
         sleepWakeSubline = sleepParts.joinToString(" \u00B7 "),
+        driftLabel = driftLabel,
+        driftIsLate = driftIsLate,
         hasHydration = hasHydro,
         hydrationHeadline = hydroHeadline,
         hydrationSubline = hydroParts.joinToString(" \u00B7 "),
         hydrationRatio = hydroRatio,
-        showRoutineBlock = showTaskNames && hasRoutineData,
+        hasRoutineData = hasRoutineData,
     )
 }
 
 private fun stateHeadlineFor(tier: RhythmTier): String = when (tier) {
-    RhythmTier.LOCKED_IN -> "Locked in"
-    RhythmTier.STEADY -> "In rhythm"
+    RhythmTier.LOCKED_IN -> "Locked In"
+    RhythmTier.STEADY -> "Steady"
     RhythmTier.BUILDING -> "Building"
     RhythmTier.RESETTING -> "Resetting"
 }
@@ -341,24 +382,25 @@ private fun headerDateLabel(report: InhabitReport): String = when (report.period
     }
 }
 
-private fun heroSummaryLine(report: InhabitReport): String {
+private fun heroStreakLine(report: InhabitReport): String {
     val parts = ArrayList<String>(2)
-    if (report.currentStreakDays > 0) {
-        parts.add("${report.currentStreakDays}d streak")
-    }
-    when {
-        report.scheduledTasks <= 0 -> Unit
-        report.period == ReportPeriod.DAILY ->
-            parts.add("${report.completedTasks} of ${report.scheduledTasks} habits")
-        else ->
-            parts.add("${report.completionRatePercent}% consistency")
+    if (report.currentStreakDays > 0) parts.add("${report.currentStreakDays}d streak")
+    if (report.scheduledTasks > 0) {
+        parts.add("${report.completedTasks} of ${report.scheduledTasks} habits")
     }
     return parts.joinToString(" \u00B7 ")
 }
 
+private fun wiltFactorFor(tier: RhythmTier): Float = when (tier) {
+    RhythmTier.LOCKED_IN -> 0.0f
+    RhythmTier.STEADY -> 0.08f
+    RhythmTier.BUILDING -> 0.24f
+    RhythmTier.RESETTING -> 0.50f
+}
+
 /**
- * Pure Android Canvas renderer powering pixel-identical Compose live previews,
- * miniature aesthetic swatches, and crisp 1080x1920 / 1080x1350 PNG exports.
+ * Pure Android Canvas renderer powering pixel-identical Compose previews,
+ * miniature G2 aesthetic swatches, and 1080x1920 / 1080x1350 PNG exports.
  */
 object StoryCardRenderer {
 
@@ -379,13 +421,8 @@ object StoryCardRenderer {
         val pixels = IntArray(size * size)
         for (i in pixels.indices) {
             val v = rng.nextInt(256)
-            pixels[i] = if (isLight) {
-                val shade = if (v > 128) 255 else 24
-                Color.argb((abs(v - 128) * 1.4f).toInt().coerceIn(0, 255), shade, shade, shade)
-            } else {
-                val shade = if (v > 128) 255 else 0
-                Color.argb((abs(v - 128) * 1.5f).toInt().coerceIn(0, 255), shade, shade, shade)
-            }
+            val shade = if (isLight) (if (v > 128) 255 else 24) else (if (v > 128) 255 else 0)
+            pixels[i] = Color.argb((abs(v - 128) * 1.4f).toInt().coerceIn(0, 255), shade, shade, shade)
         }
         bmp.setPixels(pixels, 0, size, 0, 0, size, size)
         if (isLight) lightGrainTile = bmp else darkGrainTile = bmp
@@ -399,14 +436,10 @@ object StoryCardRenderer {
         val clipPath = buildG2AndroidPath(rect, sizePx * 0.225f, DEFAULT_SMOOTHING)
         canvas.save()
         canvas.clipPath(clipPath)
-        ContextCompat.getDrawable(context, R.drawable.ic_launcher_background)?.let { bg ->
-            bg.setBounds(0, 0, sizePx, sizePx)
-            bg.draw(canvas)
+        val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(0f, 0f, 0f, sizePx.toFloat(), 0xFF0D0F18.toInt(), 0xFF16192C.toInt(), Shader.TileMode.CLAMP)
         }
-        ContextCompat.getDrawable(context, R.drawable.ic_launcher_foreground)?.let { fg ->
-            fg.setBounds(0, 0, sizePx, sizePx)
-            fg.draw(canvas)
-        }
+        canvas.drawRect(rect, bg)
         canvas.restore()
         return bitmap
     }
@@ -426,7 +459,6 @@ object StoryCardRenderer {
         val h = aspect.heightPx
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val resolvedBrand = brandMark ?: createBrandMarkBitmap(context, 128)
         val typefaces = StoryTypefaces.load(context, appFont)
         drawStoryPoster(
             canvas = canvas,
@@ -439,14 +471,13 @@ object StoryCardRenderer {
             showTaskNames = showTaskNames,
             tonalSeed = tonalSeed,
             typefaces = typefaces,
-            brandMark = resolvedBrand,
+            brandMark = brandMark,
         )
         return bitmap
     }
 
     /**
-     * Draws a crisp miniature swatch thumbnail illustrating the real material,
-     * tonal surface stepping, and ink contrast of a [StoryTheme].
+     * Draws a G2 miniature thumbnail showing the real Bento block palette and scalloped accent.
      */
     fun drawMiniThemeSwatch(
         canvas: Canvas,
@@ -457,69 +488,61 @@ object StoryCardRenderer {
     ) {
         val p = paletteFor(theme, tonalSeed)
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, 0f, width * 0.3f, height, p.bgTop, p.bgBottom, Shader.TileMode.CLAMP)
+            shader = LinearGradient(0f, 0f, width * 0.25f, height, p.bgTop, p.bgBottom, Shader.TileMode.CLAMP)
         }
         canvas.drawRect(0f, 0f, width, height, bgPaint)
 
         p.auraOne?.let { aura ->
-            val r = width * 0.95f
-            val ap = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = RadialGradient(
-                    width * 0.72f, height * 0.24f, r,
-                    intArrayOf(aura, Color.TRANSPARENT),
-                    floatArrayOf(0f, 1f),
-                    Shader.TileMode.CLAMP,
-                )
-            }
-            canvas.drawCircle(width * 0.72f, height * 0.24f, r, ap)
-        }
-        p.auraTwo?.let { aura ->
-            val r = width * 0.85f
-            val ap = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = RadialGradient(
-                    width * 0.18f, height * 0.78f, r,
-                    intArrayOf(aura, Color.TRANSPARENT),
-                    floatArrayOf(0f, 1f),
-                    Shader.TileMode.CLAMP,
-                )
-            }
-            canvas.drawCircle(width * 0.18f, height * 0.78f, r, ap)
+            val r = width * 0.9f
+            canvas.drawCircle(
+                width * 0.75f,
+                height * 0.22f,
+                r,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = RadialGradient(
+                        width * 0.75f, height * 0.22f, r,
+                        intArrayOf(aura, Color.TRANSPARENT),
+                        floatArrayOf(0f, 1f),
+                        Shader.TileMode.CLAMP,
+                    )
+                },
+            )
         }
 
-        val pad = width * 0.14f
-        val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.inkPrimary }
-        val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.accent }
-        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.inkMuted }
-
-        // Mini headline bar + accent dot
-        val topBar = RectF(pad, height * 0.18f, pad + width * 0.42f, height * 0.18f + height * 0.09f)
-        canvas.drawPath(buildG2AndroidPath(topBar, topBar.height() * 0.45f, DEFAULT_SMOOTHING), barPaint)
-        canvas.drawCircle(width - pad - width * 0.08f, topBar.centerY(), width * 0.075f, accentPaint)
-
-        // Two miniature tonal blocks representing card material
-        val cardTop = height * 0.44f
-        val cardH = height * 0.38f
-        val gap = width * 0.08f
-        val leftW = (width - pad * 2f - gap) * 0.58f
-        val leftRect = RectF(pad, cardTop, pad + leftW, cardTop + cardH)
-        val rightRect = RectF(leftRect.right + gap, cardTop, width - pad, cardTop + cardH)
-        drawPanel(canvas, leftRect, width * 0.10f, p, strokePx = 1.2f)
-        drawPanel(canvas, rightRect, width * 0.10f, p, strokePx = 1.2f)
-
-        val inner = RectF(
-            leftRect.left + width * 0.07f,
-            leftRect.top + height * 0.11f,
-            leftRect.left + width * 0.32f,
-            leftRect.top + height * 0.17f,
+        val pad = width * 0.11f
+        val gap = width * 0.06f
+        val heroRect = RectF(pad, pad, width - pad, height * 0.44f)
+        drawGradientPanel(canvas, heroRect, width * 0.11f, p.heroFill, p.heroFillEnd, p, 1.1f)
+        canvas.save()
+        canvas.clipPath(buildG2AndroidPath(heroRect, width * 0.11f, DEFAULT_SMOOTHING))
+        canvas.drawPath(
+            buildScallopedPath(heroRect.right - width * 0.06f, heroRect.top + height * 0.05f, width * 0.20f, 8, 0.12f),
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(p.inkPrimary, if (p.isLight) 16 else 22) },
         )
-        canvas.drawPath(buildG2AndroidPath(inner, inner.height() * 0.45f, DEFAULT_SMOOTHING), subPaint)
-        val fillR = RectF(
-            rightRect.left + width * 0.08f,
-            rightRect.bottom - height * 0.22f,
-            rightRect.right - width * 0.08f,
-            rightRect.bottom - height * 0.08f,
+        canvas.restore()
+
+        val scoreBar = RectF(heroRect.left + width * 0.08f, heroRect.top + height * 0.11f, heroRect.left + width * 0.36f, heroRect.top + height * 0.22f)
+        canvas.drawPath(buildG2AndroidPath(scoreBar, scoreBar.height() * 0.42f, DEFAULT_SMOOTHING), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.inkPrimary })
+        canvas.drawPath(
+            buildScallopedPath(heroRect.right - width * 0.16f, heroRect.centerY() + height * 0.03f, width * 0.11f, 8, 0.11f),
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.accent },
         )
-        canvas.drawPath(buildG2AndroidPath(fillR, fillR.width() * 0.35f, DEFAULT_SMOOTHING), accentPaint)
+
+        val rowTop = heroRect.bottom + gap
+        val rowH = height * 0.26f
+        val colW = (width - pad * 2f - gap) / 2f
+        val sleepRect = RectF(pad, rowTop, pad + colW, rowTop + rowH)
+        val hydroRect = RectF(sleepRect.right + gap, rowTop, width - pad, rowTop + rowH)
+        drawGradientPanel(canvas, sleepRect, width * 0.10f, p.sleepFill, p.sleepFillEnd, p, 1.0f)
+        drawGradientPanel(canvas, hydroRect, width * 0.10f, p.hydrationFill, p.hydrationFillEnd, p, 1.0f)
+
+        val miniBar = RectF(sleepRect.left + width * 0.07f, sleepRect.bottom - height * 0.10f, sleepRect.right - width * 0.07f, sleepRect.bottom - height * 0.055f)
+        canvas.drawPath(buildG2AndroidPath(miniBar, miniBar.height() * 0.45f, DEFAULT_SMOOTHING), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.sleepAccent })
+        val miniHydro = RectF(hydroRect.left + width * 0.07f, hydroRect.bottom - height * 0.10f, hydroRect.right - width * 0.07f, hydroRect.bottom - height * 0.055f)
+        drawWavyProgressBar(canvas, miniHydro, 0.65f, p.hydroAccent, p.trackBg, p.inkPrimary, 0.08f)
+
+        val botRect = RectF(pad, rowTop + rowH + gap, width - pad, height - pad)
+        drawGradientPanel(canvas, botRect, width * 0.10f, p.routineFill, p.routineFill, p, 1.0f)
     }
 
     fun drawStoryPoster(
@@ -538,26 +561,26 @@ object StoryCardRenderer {
         val p = paletteFor(theme, tonalSeed)
         val isTall = aspect == StoryAspect.STORY_9_16
         val scale = min(width / 1080f, height / (if (isTall) 1920f else 1350f))
-        val metrics = deriveActiveMetrics(report, showTaskNames)
+        val metrics = deriveActiveMetrics(report)
 
-        drawBackdrop(canvas, width, height, p, scale, layout)
+        drawBackdrop(canvas, width, height, p, layout)
 
-        val padX = (if (layout == StoryLayout.MINIMAL) 82f else 76f) * scale
-        val topPad = (if (isTall) 92f else 58f) * scale
-        val bottomPad = (if (isTall) 72f else 46f) * scale
+        val padX = (if (layout == StoryLayout.MINIMAL) 76f else 62f) * scale
+        val topPad = (if (isTall) 72f else 50f) * scale
+        val bottomPad = (if (isTall) 56f else 40f) * scale
 
         when (layout) {
-            StoryLayout.EDITORIAL -> drawEditorialLayout(
-                canvas, width, height, padX, topPad, bottomPad, scale, isTall,
-                report, metrics, p, typefaces, brandMark,
-            )
             StoryLayout.BENTO -> drawBentoLayout(
                 canvas, width, height, padX, topPad, bottomPad, scale, isTall,
-                report, metrics, p, typefaces, brandMark,
+                report, metrics, showTaskNames, p, typefaces,
+            )
+            StoryLayout.EDITORIAL -> drawEditorialLayout(
+                canvas, width, height, padX, topPad, bottomPad, scale, isTall,
+                report, metrics, showTaskNames, p, typefaces,
             )
             StoryLayout.MINIMAL -> drawMinimalLayout(
                 canvas, width, height, padX, topPad, bottomPad, scale, isTall,
-                report, metrics, p, typefaces, brandMark,
+                report, metrics, p, typefaces,
             )
         }
     }
@@ -567,58 +590,61 @@ object StoryCardRenderer {
         width: Float,
         height: Float,
         p: StoryPalette,
-        scale: Float,
         layout: StoryLayout,
     ) {
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                0f, 0f, width * 0.18f, height,
-                p.bgTop, p.bgBottom,
-                Shader.TileMode.CLAMP,
-            )
+            shader = LinearGradient(0f, 0f, width * 0.2f, height, p.bgTop, p.bgBottom, Shader.TileMode.CLAMP)
         }
         canvas.drawRect(0f, 0f, width, height, bgPaint)
 
         p.auraOne?.let { aura ->
-            val r = width * (if (layout == StoryLayout.MINIMAL) 0.92f else 0.78f)
-            val cx = if (layout == StoryLayout.MINIMAL) width * 0.50f else width * 0.72f
-            val cy = if (layout == StoryLayout.MINIMAL) height * 0.34f else height * 0.25f
-            val ap = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = RadialGradient(
-                    cx, cy, r,
-                    intArrayOf(aura, Color.TRANSPARENT),
-                    floatArrayOf(0f, 1f),
-                    Shader.TileMode.CLAMP,
-                )
-            }
-            canvas.drawCircle(cx, cy, r, ap)
+            val r = width * (if (layout == StoryLayout.EDITORIAL) 0.92f else 0.78f)
+            val cx = if (layout == StoryLayout.MINIMAL) width * 0.50f else width * 0.70f
+            val cy = if (layout == StoryLayout.EDITORIAL) height * 0.28f else height * 0.22f
+            canvas.drawCircle(
+                cx, cy, r,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = RadialGradient(
+                        cx, cy, r,
+                        intArrayOf(aura, Color.TRANSPARENT),
+                        floatArrayOf(0f, 1f),
+                        Shader.TileMode.CLAMP,
+                    )
+                },
+            )
         }
         p.auraTwo?.let { aura ->
-            val r = width * 0.72f
-            val cx = width * 0.14f
-            val cy = if (layout == StoryLayout.MINIMAL) height * 0.78f else height * 0.68f
-            val ap = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = RadialGradient(
-                    cx, cy, r,
-                    intArrayOf(aura, Color.TRANSPARENT),
-                    floatArrayOf(0f, 1f),
-                    Shader.TileMode.CLAMP,
-                )
-            }
-            canvas.drawCircle(cx, cy, r, ap)
+            val r = width * 0.76f
+            canvas.drawCircle(
+                width * 0.16f, height * 0.72f, r,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = RadialGradient(
+                        width * 0.16f, height * 0.72f, r,
+                        intArrayOf(aura, Color.TRANSPARENT),
+                        floatArrayOf(0f, 1f),
+                        Shader.TileMode.CLAMP,
+                    )
+                },
+            )
         }
 
         if (p.grainAlpha > 0) {
             val shader = BitmapShader(grainBitmap(p.isLight), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
-            val gp = Paint().apply {
-                this.shader = shader
-                alpha = p.grainAlpha
-                isFilterBitmap = false
-            }
-            canvas.drawRect(0f, 0f, width, height, gp)
+            canvas.drawRect(
+                0f, 0f, width, height,
+                Paint().apply {
+                    this.shader = shader
+                    alpha = p.grainAlpha
+                    isFilterBitmap = false
+                },
+            )
         }
     }
 
+    /**
+     * Header featuring the reactive framed `i` mark (tilting with report tier posture),
+     * crisp `Inhabit` wordmark, and soft G2 period pill.
+     */
     private fun drawHeaderRow(
         canvas: Canvas,
         width: Float,
@@ -628,21 +654,25 @@ object StoryCardRenderer {
         report: InhabitReport,
         p: StoryPalette,
         typefaces: StoryTypefaces,
-        brandMark: Bitmap?,
     ): Float {
-        val markSize = 60f * scale
-        if (brandMark != null) {
-            val dst = RectF(padX, topY, padX + markSize, topY + markSize)
-            canvas.drawBitmap(brandMark, null, dst, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
-        }
-        val brandP = makePaint(p.inkPrimary, 29f * scale, typefaces.semiBold, tnum = false, letterSpacingEm = -0.02f)
-        canvas.drawText("Inhabit", padX + markSize + 18f * scale, topY + markSize * 0.65f, brandP)
-
-        val dateP = makePaint(
-            p.inkSecondary, 27f * scale, typefaces.medium,
-            tnum = true, letterSpacingEm = -0.01f, align = Paint.Align.RIGHT,
+        val markSize = 68f * scale
+        drawReactivePresenceMark(
+            canvas = canvas,
+            rect = RectF(padX, topY, padX + markSize, topY + markSize),
+            tier = report.tier,
+            p = p,
+            scale = scale,
         )
-        canvas.drawText(headerDateLabel(report), width - padX, topY + markSize * 0.64f, dateP)
+        val brandP = makePaint(p.inkPrimary, 32f * scale, typefaces.semiBold, tnum = false, letterSpacingEm = -0.025f)
+        canvas.drawText("Inhabit", padX + markSize + 20f * scale, topY + markSize * 0.65f, brandP)
+
+        val dateLabel = headerDateLabel(report)
+        val dateP = makePaint(p.inkPrimary, 24f * scale, typefaces.semiBold, tnum = true, align = Paint.Align.CENTER)
+        val pillW = dateP.measureText(dateLabel) + 42f * scale
+        val pillH = 52f * scale
+        val pillRect = RectF(width - padX - pillW, topY + (markSize - pillH) / 2f, width - padX, topY + (markSize + pillH) / 2f)
+        drawGradientPanel(canvas, pillRect, pillH * 0.48f, p.innerChip, p.innerChip, p, 1.2f * scale)
+        canvas.drawText(dateLabel, pillRect.centerX(), pillRect.centerY() + dateP.textSize * 0.34f, dateP)
         return topY + markSize
     }
 
@@ -656,7 +686,7 @@ object StoryCardRenderer {
         typefaces: StoryTypefaces,
     ) {
         val footerP = makePaint(
-            withAlpha(p.inkMuted, 138),
+            withAlpha(p.inkMuted, 175),
             22f * scale,
             typefaces.medium,
             tnum = false,
@@ -667,143 +697,85 @@ object StoryCardRenderer {
     }
 
     /**
-     * Layout 1: Editorial (default) - open atmospheric space, state-first giant numeral,
-     * borderless hairline data strip, and compact unboxed routine list when names are visible.
+     * Reactive architectural framed `i` mark mirroring Inhabit's living posture:
+     * upright luminous pillar on Locked In / Steady, gently wilting lean on Resetting.
      */
-    private fun drawEditorialLayout(
+    private fun drawReactivePresenceMark(
         canvas: Canvas,
-        width: Float,
-        height: Float,
-        padX: Float,
-        topPad: Float,
-        bottomPad: Float,
-        scale: Float,
-        isTall: Boolean,
-        report: InhabitReport,
-        metrics: ActiveMetrics,
+        rect: RectF,
+        tier: RhythmTier,
         p: StoryPalette,
-        typefaces: StoryTypefaces,
-        brandMark: Bitmap?,
+        scale: Float,
     ) {
-        val contentW = width - padX * 2f
-        val headerBottom = drawHeaderRow(canvas, width, padX, topPad, scale, report, p, typefaces, brandMark)
-
-        val footerY = height - bottomPad
-        val footerReserve = 66f * scale
-        val bottomAnchor = footerY - footerReserve
-
-        // Reserve lower strip height dynamically based on active metrics (airier when empty!)
-        val hasStrip = metrics.hasSleepOrWake || metrics.hasHydration
-        val stripH = if (hasStrip) (if (isTall) 160f else 128f) * scale else 0f
-        val routineH = if (metrics.showRoutineBlock) {
-            when (report.period) {
-                ReportPeriod.DAILY -> (report.dailyTasks.take(if (isTall) 5 else 3).size * (if (isTall) 62f else 52f) + 52f) * scale
-                ReportPeriod.WEEKLY -> (report.habitMatrix.take(if (isTall) 5 else 3).size * (if (isTall) 58f else 48f) + 52f) * scale
-                ReportPeriod.MONTHLY -> (if (isTall) 320f else 220f) * scale
-            }
-        } else 0f
-
-        val lowerGap = if (hasStrip && metrics.showRoutineBlock) (if (isTall) 54f else 36f) * scale else 0f
-        val lowerTotalH = stripH + lowerGap + routineH
-        val heroZoneBottom = bottomAnchor - lowerTotalH - (if (lowerTotalH > 0f) (if (isTall) 56f else 36f) * scale else 0f)
-        val heroCenterY = headerBottom + (heroZoneBottom - headerBottom) * (if (lowerTotalH > 0f) 0.50f else 0.46f)
-
-        // Hero zone: open atmospheric typography
-        val stateLabel = stateHeadlineFor(report.tier)
-        val stateP = makePaint(p.accent, (if (isTall) 36f else 30f) * scale, typefaces.medium, tnum = false, letterSpacingEm = -0.02f)
-        val scoreSize = (if (isTall) 256f else 192f) * scale
-        val scoreP = makePaint(p.inkPrimary, scoreSize, typefaces.bold, tnum = true, letterSpacingEm = -0.055f)
-        val scoreBaseline = heroCenterY + scoreSize * 0.25f
-
-        canvas.drawText(stateLabel, padX, scoreBaseline - scoreSize * 0.78f, stateP)
-        canvas.drawText(report.rhythmScore.toString(), padX - 8f * scale, scoreBaseline, scoreP)
-
-        // Precision ring on right side of hero zone
-        val ringDiameter = (if (isTall) 186f else 146f) * scale
-        val ringStroke = 15f * scale
-        val ringCx = width - padX - ringDiameter / 2f
-        val ringCy = scoreBaseline - scoreSize * 0.36f
-        drawPrecisionRing(canvas, ringCx, ringCy, ringDiameter, ringStroke, report.rhythmScore, p)
-        val pctP = makePaint(
-            p.inkPrimary, (if (isTall) 36f else 28f) * scale, typefaces.semiBold,
-            tnum = true, align = Paint.Align.CENTER,
-        )
-        canvas.drawText("${report.completionRatePercent}%", ringCx, ringCy + pctP.textSize * 0.34f, pctP)
-
-        val summary = heroSummaryLine(report)
-        if (summary.isNotBlank()) {
-            val summaryP = makePaint(p.inkSecondary, (if (isTall) 30f else 25f) * scale, typefaces.medium, tnum = true, letterSpacingEm = -0.01f)
-            canvas.drawText(summary, padX, scoreBaseline + (if (isTall) 64f else 48f) * scale, summaryP)
-        }
-
-        // Hairline divider above lower data strip
-        var cursorY = bottomAnchor - lowerTotalH
-        val divP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = p.divider
-            strokeWidth = 1.5f * scale
-        }
-        if (lowerTotalH > 0f) {
-            canvas.drawLine(padX, cursorY - (if (isTall) 32f else 22f) * scale, width - padX, cursorY - (if (isTall) 32f else 22f) * scale, divP)
-        }
-
-        // Borderless two-column metric strip
-        if (hasStrip) {
-            val both = metrics.hasSleepOrWake && metrics.hasHydration
-            if (both) {
-                val midX = padX + contentW * 0.56f
-                drawEditorialMetricColumn(canvas, padX, cursorY, "Sleep & wake", metrics.sleepWakeHeadline, metrics.sleepWakeSubline, p, typefaces, scale, isTall)
-                canvas.drawLine(midX - 28f * scale, cursorY + 4f * scale, midX - 28f * scale, cursorY + stripH - 28f * scale, divP)
-                drawEditorialMetricColumn(canvas, midX, cursorY, "Hydration", metrics.hydrationHeadline, metrics.hydrationSubline, p, typefaces, scale, isTall)
-            } else if (metrics.hasSleepOrWake) {
-                drawEditorialMetricColumn(canvas, padX, cursorY, "Sleep & wake", metrics.sleepWakeHeadline, metrics.sleepWakeSubline, p, typefaces, scale, isTall)
-            } else {
-                drawEditorialMetricColumn(canvas, padX, cursorY, "Hydration", metrics.hydrationHeadline, metrics.hydrationSubline, p, typefaces, scale, isTall)
-            }
-            cursorY += stripH + lowerGap
-        }
-
-        // Compact unboxed routine list / matrix / heatmap
-        if (metrics.showRoutineBlock) {
-            drawRoutineSection(
-                canvas = canvas,
-                bounds = RectF(padX, cursorY, width - padX, cursorY + routineH),
-                report = report,
-                p = p,
-                typefaces = typefaces,
-                scale = scale,
-                isTall = isTall,
-                boxed = false,
+        val wilt = wiltFactorFor(tier)
+        val framePath = buildG2AndroidPath(rect, rect.width() * 0.28f, DEFAULT_SMOOTHING)
+        val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                rect.left, rect.top, rect.left, rect.bottom,
+                if (p.isLight) 0xFF1A1D2E.toInt() else 0xFF101322.toInt(),
+                if (p.isLight) 0xFF282D48.toInt() else 0xFF1A1E36.toInt(),
+                Shader.TileMode.CLAMP,
             )
         }
+        canvas.drawPath(framePath, bg)
 
-        drawFooter(canvas, width, height, bottomPad, scale, p, typefaces)
-    }
-
-    private fun drawEditorialMetricColumn(
-        canvas: Canvas,
-        x: Float,
-        y: Float,
-        label: String,
-        headline: String,
-        subline: String,
-        p: StoryPalette,
-        typefaces: StoryTypefaces,
-        scale: Float,
-        isTall: Boolean,
-    ) {
-        val lblP = makePaint(p.inkMuted, (if (isTall) 24f else 20f) * scale, typefaces.medium, tnum = false, letterSpacingEm = -0.01f)
-        val valP = makePaint(p.inkPrimary, (if (isTall) 46f else 36f) * scale, typefaces.semiBold, tnum = true, letterSpacingEm = -0.03f)
-        val subP = makePaint(p.inkSecondary, (if (isTall) 23f else 19f) * scale, typefaces.regular, tnum = true, letterSpacingEm = -0.01f)
-        canvas.drawText(label, x, y + lblP.textSize, lblP)
-        canvas.drawText(headline, x, y + lblP.textSize + (if (isTall) 56f else 44f) * scale, valP)
-        if (subline.isNotBlank()) {
-            canvas.drawText(subline, x, y + lblP.textSize + (if (isTall) 96f else 78f) * scale, subP)
+        val glowColor = if (tier == RhythmTier.LOCKED_IN) p.accent else withAlpha(p.accent, (190 - wilt * 90).toInt())
+        if (wilt < 0.15f) {
+            canvas.save()
+            canvas.clipPath(framePath)
+            val r = rect.width() * 0.65f
+            canvas.drawCircle(
+                rect.centerX(), rect.top + rect.height() * 0.26f, r,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = RadialGradient(
+                        rect.centerX(), rect.top + rect.height() * 0.26f, r,
+                        intArrayOf(withAlpha(p.accent, 96), Color.TRANSPARENT),
+                        floatArrayOf(0f, 1f),
+                        Shader.TileMode.CLAMP,
+                    )
+                },
+            )
+            canvas.restore()
         }
+
+        // Outer open-threshold G2 border inside frame
+        val inset = rect.width() * 0.17f
+        val innerFrame = RectF(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset)
+        canvas.drawPath(
+            buildG2AndroidPath(innerFrame, innerFrame.width() * 0.28f, DEFAULT_SMOOTHING),
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 3.2f * scale
+                color = withAlpha(0xFFE8EAFF.toInt(), 215)
+            },
+        )
+
+        // Tilted inner `i` stem + dot responding to tier wiltFactor
+        val leanDeg = wilt * 17f
+        val stemW = rect.width() * 0.12f
+        val stemH = rect.height() * (0.31f - wilt * 0.04f)
+        val stemBottom = rect.bottom - rect.height() * 0.25f
+        val dotR = rect.width() * 0.07f
+        val dotY = stemBottom - stemH - rect.height() * (0.11f - wilt * 0.03f)
+
+        canvas.save()
+        canvas.rotate(leanDeg, rect.centerX(), stemBottom)
+        val stemRect = RectF(rect.centerX() - stemW / 2f, stemBottom - stemH, rect.centerX() + stemW / 2f, stemBottom)
+        canvas.drawPath(
+            buildG2AndroidPath(stemRect, stemW * 0.48f, DEFAULT_SMOOTHING),
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE8EAFF.toInt() },
+        )
+        canvas.drawCircle(
+            rect.centerX() + wilt * rect.width() * 0.04f,
+            dotY,
+            dotR,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = glowColor },
+        )
+        canvas.restore()
     }
 
     /**
-     * Layout 2: Asymmetric Bento (borderless tonal stepping, 60/40 split row that auto-expands
-     * when one metric is missing, vertical hydration fill bar, clean unoutlined routine block).
+     * Layout 1 (Default): Full-bleed stacked Material 3 Expressive tonal G2 Bento cards.
      */
     private fun drawBentoLayout(
         canvas: Canvas,
@@ -816,92 +788,355 @@ object StoryCardRenderer {
         isTall: Boolean,
         report: InhabitReport,
         metrics: ActiveMetrics,
+        showTaskNames: Boolean,
         p: StoryPalette,
         typefaces: StoryTypefaces,
-        brandMark: Bitmap?,
+    ) {
+        val contentW = width - padX * 2f
+        val gap = (if (isTall) 28f else 22f) * scale
+        var cursorY = drawHeaderRow(canvas, width, padX, topPad, scale, report, p, typefaces) + (if (isTall) 38f else 28f) * scale
+        val footerReserve = 62f * scale
+        val usableH = (height - bottomPad - footerReserve) - cursorY
+
+        val heroH = usableH * (if (isTall) 0.34f else 0.36f)
+        val middleH = usableH * (if (isTall) 0.30f else 0.33f)
+        val bottomH = usableH - heroH - middleH - gap * 2f
+
+        // 1. Hero Rhythm Score Card (Deep Plum / Lavender / Glass / Smoked Obsidian)
+        val heroRect = RectF(padX, cursorY, padX + contentW, cursorY + heroH)
+        drawGradientPanel(canvas, heroRect, 50f * scale, p.heroFill, p.heroFillEnd, p, 1.8f * scale)
+        drawCornerWatermark(canvas, heroRect, 50f * scale, WatermarkKind.SCALLOP, p.inkPrimary, if (p.isLight) 16 else 21, atTopEnd = true)
+
+        val hPad = 48f * scale
+        val badgeTop = heroRect.top + hPad * 0.85f
+        val tierBottom = drawTierAndStreakBadges(canvas, heroRect.left + hPad, badgeTop, report, p, typefaces, scale, isTall)
+
+        val scoreSize = (if (isTall) 196f else 156f) * scale
+        val scoreP = makePaint(p.inkPrimary, scoreSize, typefaces.bold, tnum = true, letterSpacingEm = -0.055f)
+        val lblP = makePaint(p.inkSecondary, (if (isTall) 28f else 24f) * scale, typefaces.medium, tnum = false)
+        val scoreBaseline = (tierBottom + heroRect.bottom) * 0.5f + scoreSize * 0.34f
+
+        canvas.drawText("Rhythm score", heroRect.left + hPad, scoreBaseline - scoreSize * 0.78f, lblP)
+        canvas.drawText(report.rhythmScore.toString(), heroRect.left + hPad - 6f * scale, scoreBaseline, scoreP)
+
+        val sealD = (if (isTall) 244f else 192f) * scale
+        drawCompletionSeal(
+            canvas = canvas,
+            cx = heroRect.right - hPad - sealD / 2f,
+            cy = (tierBottom + heroRect.bottom) * 0.5f + 6f * scale,
+            diameter = sealD,
+            report = report,
+            p = p,
+            typefaces = typefaces,
+            scale = scale,
+        )
+
+        cursorY = heroRect.bottom + gap
+
+        // 2. 2-Column Sleep & Hydration Bento row
+        val halfW = (contentW - gap) / 2f
+        val sleepRect = RectF(padX, cursorY, padX + halfW, cursorY + middleH)
+        val hydroRect = RectF(sleepRect.right + gap, cursorY, padX + contentW, cursorY + middleH)
+        drawBentoSleepTile(canvas, sleepRect, report, metrics, p, typefaces, scale, isTall)
+        drawBentoHydrationTile(canvas, hydroRect, metrics, p, typefaces, scale, isTall)
+        cursorY = sleepRect.bottom + gap
+
+        // 3. Routine Ledger / Matrix / Heatmap Bento tile
+        val botRect = RectF(padX, cursorY, padX + contentW, cursorY + bottomH)
+        drawGradientPanel(canvas, botRect, 46f * scale, p.routineFill, p.routineFill, p, 1.6f * scale)
+        drawCornerWatermark(canvas, botRect, 46f * scale, WatermarkKind.CLOVER, p.accent, if (p.isLight) 14 else 16, atTopEnd = false)
+        val bPad = 40f * scale
+        drawRoutineSection(
+            canvas = canvas,
+            bounds = RectF(botRect.left + bPad, botRect.top + bPad * 0.9f, botRect.right - bPad, botRect.bottom - bPad * 0.9f),
+            report = report,
+            metrics = metrics,
+            showTaskNames = showTaskNames,
+            p = p,
+            typefaces = typefaces,
+            scale = scale,
+            isTall = isTall,
+        )
+
+        drawFooter(canvas, width, height, bottomPad, scale, p, typefaces)
+    }
+
+    /**
+     * Layout 2: Magazine-poster Editorial hierarchy with larger sculpted score,
+     * atmospheric glow, scalloped completion emblem, two tonal pill strips, and grounded routine card.
+     */
+    private fun drawEditorialLayout(
+        canvas: Canvas,
+        width: Float,
+        height: Float,
+        padX: Float,
+        topPad: Float,
+        bottomPad: Float,
+        scale: Float,
+        isTall: Boolean,
+        report: InhabitReport,
+        metrics: ActiveMetrics,
+        showTaskNames: Boolean,
+        p: StoryPalette,
+        typefaces: StoryTypefaces,
     ) {
         val contentW = width - padX * 2f
         val gap = (if (isTall) 26f else 20f) * scale
-        var cursorY = drawHeaderRow(canvas, width, padX, topPad, scale, report, p, typefaces, brandMark) + (if (isTall) 48f else 32f) * scale
-        val footerReserve = 66f * scale
-        val usableH = (height - bottomPad - footerReserve) - cursorY
+        var cursorY = drawHeaderRow(canvas, width, padX, topPad, scale, report, p, typefaces) + (if (isTall) 46f else 30f) * scale
+        val footerReserve = 62f * scale
+        val bottomAnchor = height - bottomPad - footerReserve
 
-        val hasMiddle = metrics.hasSleepOrWake || metrics.hasHydration
-        val showBottom = metrics.showRoutineBlock
+        val pillsH = (if (isTall) 186f else 150f) * scale
+        val routineH = (bottomAnchor - cursorY) * (if (isTall) 0.36f else 0.34f)
+        val heroBottom = bottomAnchor - routineH - gap - pillsH - gap
 
-        val heroH = when {
-            hasMiddle && showBottom -> usableH * 0.34f
-            hasMiddle || showBottom -> usableH * 0.48f
-            else -> usableH * 0.72f
-        }
-        val middleH = when {
-            hasMiddle && showBottom -> (usableH - heroH - gap * 2f) * 0.46f
-            hasMiddle -> usableH - heroH - gap
-            else -> 0f
-        }
-        val bottomH = if (showBottom) usableH - heroH - (if (hasMiddle) middleH + gap * 2f else gap) else 0f
-
-        // 1. Dominant top Bento hero tile
-        val heroRect = RectF(padX, cursorY, padX + contentW, cursorY + heroH)
-        drawPanel(canvas, heroRect, 48f * scale, p, strokePx = 1.6f * scale)
-        val hPad = 48f * scale
-        val stateP = makePaint(p.accent, (if (isTall) 30f else 25f) * scale, typefaces.medium, tnum = false, letterSpacingEm = -0.02f)
-        val scoreSize = (if (isTall) 190f else 148f) * scale
+        // Atmospheric hero zone
+        val badgeBottom = drawTierAndStreakBadges(canvas, padX, cursorY, report, p, typefaces, scale, isTall)
+        val scoreSize = (if (isTall) 292f else 224f) * scale
         val scoreP = makePaint(p.inkPrimary, scoreSize, typefaces.bold, tnum = true, letterSpacingEm = -0.055f)
-        val baseLine = heroRect.centerY() + scoreSize * 0.28f
-        canvas.drawText(stateHeadlineFor(report.tier), heroRect.left + hPad, baseLine - scoreSize * 0.80f, stateP)
-        canvas.drawText(report.rhythmScore.toString(), heroRect.left + hPad - 6f * scale, baseLine, scoreP)
+        val scoreBaseline = (badgeBottom + heroBottom) * 0.5f + scoreSize * 0.32f
+        val lblP = makePaint(p.accent, (if (isTall) 32f else 26f) * scale, typefaces.semiBold, tnum = false)
+        canvas.drawText("Rhythm score", padX, scoreBaseline - scoreSize * 0.78f, lblP)
+        canvas.drawText(report.rhythmScore.toString(), padX - 8f * scale, scoreBaseline, scoreP)
 
-        val summary = heroSummaryLine(report)
+        val sealD = (if (isTall) 248f else 192f) * scale
+        drawCompletionSeal(
+            canvas = canvas,
+            cx = width - padX - sealD / 2f,
+            cy = (badgeBottom + heroBottom) * 0.5f + 8f * scale,
+            diameter = sealD,
+            report = report,
+            p = p,
+            typefaces = typefaces,
+            scale = scale,
+        )
+
+        // Hairline accent divider above pill strips
+        var y = heroBottom
+        val sleepRect = RectF(padX, y, padX + (contentW - gap) / 2f, y + pillsH)
+        val hydroRect = RectF(sleepRect.right + gap, y, padX + contentW, y + pillsH)
+        drawEditorialPillStrip(canvas, sleepRect, PosterIconKind.MOON, "Sleep & wake", metrics.sleepWakeHeadline, metrics.driftLabel ?: metrics.sleepWakeSubline, p.sleepFill, p.sleepFillEnd, p.sleepAccent, p, typefaces, scale, isTall, isLate = metrics.driftIsLate)
+        drawEditorialPillStrip(canvas, hydroRect, PosterIconKind.DROPLET, "Hydration", "${metrics.hydrationHeadline} glasses", metrics.hydrationSubline.ifBlank { "${(metrics.hydrationRatio * 100).toInt()}% of goal" }, p.hydrationFill, p.hydrationFillEnd, p.hydroAccent, p, typefaces, scale, isTall, wavyRatio = metrics.hydrationRatio)
+        y = sleepRect.bottom + gap
+
+        // Grounded Routine Bento card
+        val botRect = RectF(padX, y, padX + contentW, bottomAnchor)
+        drawGradientPanel(canvas, botRect, 44f * scale, p.routineFill, p.routineFill, p, 1.5f * scale)
+        drawCornerWatermark(canvas, botRect, 44f * scale, WatermarkKind.PENTAGON, p.accent, if (p.isLight) 12 else 15, atTopEnd = true)
+        val bPad = 38f * scale
+        drawRoutineSection(
+            canvas = canvas,
+            bounds = RectF(botRect.left + bPad, botRect.top + bPad * 0.85f, botRect.right - bPad, botRect.bottom - bPad * 0.85f),
+            report = report,
+            metrics = metrics,
+            showTaskNames = showTaskNames,
+            p = p,
+            typefaces = typefaces,
+            scale = scale,
+            isTall = isTall,
+        )
+
+        drawFooter(canvas, width, height, bottomPad, scale, p, typefaces)
+    }
+
+    /**
+     * Layout 3: Swiss-Expressive Minimal poster — spacious canvas, reactive `i` mark,
+     * giant sculpted score + wavy progress divider, aligned stat columns, subtle G2 frame.
+     */
+    private fun drawMinimalLayout(
+        canvas: Canvas,
+        width: Float,
+        height: Float,
+        padX: Float,
+        topPad: Float,
+        bottomPad: Float,
+        scale: Float,
+        isTall: Boolean,
+        report: InhabitReport,
+        metrics: ActiveMetrics,
+        p: StoryPalette,
+        typefaces: StoryTypefaces,
+    ) {
+        val frameMargin = 28f * scale
+        val frameRect = RectF(frameMargin, frameMargin, width - frameMargin, height - frameMargin)
+        canvas.drawPath(
+            buildG2AndroidPath(frameRect, 58f * scale, DEFAULT_SMOOTHING),
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 1.8f * scale
+                color = p.divider
+            },
+        )
+        drawCornerWatermark(canvas, frameRect, 58f * scale, WatermarkKind.SCALLOP, p.accent, if (p.isLight) 12 else 14, atTopEnd = true)
+
+        drawHeaderRow(canvas, width, padX, topPad, scale, report, p, typefaces)
+
+        val heroCy = height * (if (isTall) 0.42f else 0.43f)
+        drawCompletionSeal(
+            canvas = canvas,
+            cx = width / 2f,
+            cy = heroCy,
+            diameter = (if (isTall) 460f else 360f) * scale,
+            report = report,
+            p = p,
+            typefaces = typefaces,
+            scale = scale,
+            drawInnerScore = false,
+            softMode = true,
+        )
+
+        val stateP = makePaint(p.accent, (if (isTall) 32f else 28f) * scale, typefaces.semiBold, tnum = false, align = Paint.Align.CENTER)
+        val scoreSize = (if (isTall) 276f else 218f) * scale
+        val scoreP = makePaint(p.inkPrimary, scoreSize, typefaces.bold, tnum = true, letterSpacingEm = -0.06f, align = Paint.Align.CENTER)
+        val scoreBase = heroCy + scoreSize * 0.29f
+        canvas.drawText(stateHeadlineFor(report.tier), width / 2f, scoreBase - scoreSize * 0.78f, stateP)
+        canvas.drawText(report.rhythmScore.toString(), width / 2f, scoreBase, scoreP)
+
+        val summary = heroStreakLine(report)
         if (summary.isNotBlank()) {
-            val sumP = makePaint(p.inkSecondary, (if (isTall) 26f else 22f) * scale, typefaces.medium, tnum = true)
-            canvas.drawText(summary, heroRect.left + hPad, baseLine + 44f * scale, sumP)
+            val sumP = makePaint(p.inkSecondary, (if (isTall) 28f else 24f) * scale, typefaces.medium, tnum = true, align = Paint.Align.CENTER)
+            canvas.drawText(summary, width / 2f, scoreBase + (if (isTall) 68f else 52f) * scale, sumP)
         }
 
-        val ringD = (if (isTall) 186f else 144f) * scale
-        val rCx = heroRect.right - hPad - ringD / 2f
-        val rCy = heroRect.centerY()
-        drawPrecisionRing(canvas, rCx, rCy, ringD, 16f * scale, report.rhythmScore, p)
-        val ringPctP = makePaint(p.inkPrimary, (if (isTall) 36f else 28f) * scale, typefaces.semiBold, tnum = true, align = Paint.Align.CENTER)
-        canvas.drawText("${report.completionRatePercent}%", rCx, rCy + ringPctP.textSize * 0.34f, ringPctP)
-        cursorY = heroRect.bottom + gap
+        // Single sculpted Wavy Progress divider
+        val waveY = height * (if (isTall) 0.69f else 0.68f)
+        val waveRect = RectF(padX, waveY, width - padX, waveY + 34f * scale)
+        drawWavyProgressBar(
+            canvas = canvas,
+            rect = waveRect,
+            ratio = (report.rhythmScore / 100f).coerceIn(0f, 1f),
+            activeColor = p.accent,
+            trackColor = p.trackBg,
+            endDotColor = p.inkPrimary,
+            scale = scale,
+        )
 
-        // 2. Asymmetric 60 / 40 split row (auto-expands if only one metric has data)
-        if (hasMiddle) {
-            if (metrics.hasSleepOrWake && metrics.hasHydration) {
-                val leftW = (contentW - gap) * 0.60f
-                val sleepRect = RectF(padX, cursorY, padX + leftW, cursorY + middleH)
-                val hydroRect = RectF(sleepRect.right + gap, cursorY, padX + contentW, cursorY + middleH)
-                drawBentoSleepTile(canvas, sleepRect, report, metrics, p, typefaces, scale, isTall)
-                drawBentoHydrationTile(canvas, hydroRect, metrics, p, typefaces, scale, isTall)
-            } else if (metrics.hasSleepOrWake) {
-                val fullRect = RectF(padX, cursorY, padX + contentW, cursorY + middleH)
-                drawBentoSleepTile(canvas, fullRect, report, metrics, p, typefaces, scale, isTall)
-            } else {
-                val fullRect = RectF(padX, cursorY, padX + contentW, cursorY + middleH)
-                drawBentoHydrationTile(canvas, fullRect, metrics, p, typefaces, scale, isTall)
-            }
-            cursorY += middleH + gap
-        }
-
-        // 3. Routine block (hidden cleanly when Show task names is OFF)
-        if (showBottom && bottomH > 80f * scale) {
-            val botRect = RectF(padX, cursorY, padX + contentW, cursorY + bottomH)
-            drawPanel(canvas, botRect, 44f * scale, p, strokePx = 1.6f * scale)
-            val bPad = 40f * scale
-            drawRoutineSection(
-                canvas = canvas,
-                bounds = RectF(botRect.left + bPad, botRect.top + bPad * 0.85f, botRect.right - bPad, botRect.bottom - bPad * 0.85f),
-                report = report,
-                p = p,
-                typefaces = typefaces,
-                scale = scale,
-                isTall = isTall,
-                boxed = true,
-            )
+        // Aligned 3-column summary stats
+        val statsTop = waveRect.bottom + (if (isTall) 72f else 48f) * scale
+        val cols = listOf(
+            Triple("Completion", "${report.completionRatePercent}%", "${report.completedTasks}/${report.scheduledTasks} tasks"),
+            Triple("Sleep", report.avgSleepDurationMin?.let { ReportAggregator.formatDuration(it) } ?: "\u2014", metrics.driftLabel ?: "Logged"),
+            Triple("Hydration", metrics.hydrationHeadline, if (metrics.hasHydration) "${(metrics.hydrationRatio * 100).toInt()}% goal" else "None"),
+        )
+        val colW = (width - padX * 2f) / 3f
+        cols.forEachIndexed { idx, (label, value, sub) ->
+            val cx = padX + colW * idx + colW / 2f
+            val lP = makePaint(p.inkMuted, (if (isTall) 22f else 19f) * scale, typefaces.medium, tnum = false, align = Paint.Align.CENTER)
+            val vP = makePaint(p.inkPrimary, (if (isTall) 46f else 36f) * scale, typefaces.bold, tnum = true, letterSpacingEm = -0.03f, align = Paint.Align.CENTER)
+            val sP = makePaint(p.inkSecondary, (if (isTall) 20f else 17f) * scale, typefaces.regular, tnum = true, align = Paint.Align.CENTER)
+            canvas.drawText(label, cx, statsTop, lP)
+            canvas.drawText(value, cx, statsTop + (if (isTall) 58f else 46f) * scale, vP)
+            canvas.drawText(sub, cx, statsTop + (if (isTall) 96f else 78f) * scale, sP)
         }
 
         drawFooter(canvas, width, height, bottomPad, scale, p, typefaces)
+    }
+
+    private fun drawTierAndStreakBadges(
+        canvas: Canvas,
+        startX: Float,
+        topY: Float,
+        report: InhabitReport,
+        p: StoryPalette,
+        typefaces: StoryTypefaces,
+        scale: Float,
+        isTall: Boolean,
+    ): Float {
+        val pillH = (if (isTall) 50f else 44f) * scale
+        val tierLabel = stateHeadlineFor(report.tier)
+        val tierP = makePaint(
+            if (report.tier == RhythmTier.LOCKED_IN && !p.isLight) 0xFF141628.toInt() else p.inkPrimary,
+            (if (isTall) 23f else 20f) * scale,
+            typefaces.semiBold,
+            tnum = false,
+            align = Paint.Align.CENTER,
+        )
+        val tierW = tierP.measureText(tierLabel) + 40f * scale
+        val tierRect = RectF(startX, topY, startX + tierW, topY + pillH)
+        val tierPath = buildG2AndroidPath(tierRect, pillH * 0.48f, DEFAULT_SMOOTHING)
+        val tierPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            if (report.tier == RhythmTier.LOCKED_IN) {
+                shader = LinearGradient(
+                    tierRect.left, tierRect.top, tierRect.right, tierRect.bottom,
+                    intArrayOf(p.accent, p.hydroAccent, p.accent),
+                    floatArrayOf(0f, 0.55f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            } else {
+                color = p.innerChip
+            }
+        }
+        canvas.drawPath(tierPath, tierPaint)
+        canvas.drawText(tierLabel, tierRect.centerX(), tierRect.centerY() + tierP.textSize * 0.34f, tierP)
+
+        val streakText = heroStreakLine(report)
+        if (streakText.isNotBlank()) {
+            val sx = tierRect.right + 16f * scale
+            val cloverR = pillH * 0.42f
+            canvas.drawPath(
+                buildCloverPath(sx + cloverR, tierRect.centerY(), cloverR),
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.hitColor },
+            )
+            val strP = makePaint(p.inkSecondary, (if (isTall) 22f else 19f) * scale, typefaces.medium, tnum = true)
+            canvas.drawText(streakText, sx + cloverR * 2f + 12f * scale, tierRect.centerY() + strP.textSize * 0.34f, strP)
+        }
+        return tierRect.bottom
+    }
+
+    private fun drawCompletionSeal(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        diameter: Float,
+        report: InhabitReport,
+        p: StoryPalette,
+        typefaces: StoryTypefaces,
+        scale: Float,
+        drawInnerScore: Boolean = true,
+        softMode: Boolean = false,
+    ) {
+        val outerR = diameter * 0.50f
+        val innerR = diameter * 0.43f
+        val alpha1 = if (softMode) 14 else if (p.isLight) 20 else 28
+        val alpha2 = if (softMode) 22 else if (p.isLight) 32 else 44
+        canvas.drawPath(
+            buildScallopedPath(cx, cy, outerR, 10, 0.085f),
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(p.accent, alpha1) },
+        )
+        canvas.drawPath(
+            buildScallopedPath(cx, cy, innerR, 10, 0.085f),
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(p.accent, alpha2) },
+        )
+        if (drawInnerScore) {
+            val strokeW = 14f * scale
+            val ringR = diameter * 0.34f
+            val rect = RectF(cx - ringR, cy - ringR, cx + ringR, cy + ringR)
+            canvas.drawArc(
+                rect, 140f, 260f, false,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    this.strokeWidth = strokeW
+                    strokeCap = Paint.Cap.ROUND
+                    color = p.trackBg
+                },
+            )
+            val sweep = 260f * (report.rhythmScore.coerceIn(0, 100) / 100f)
+            if (sweep > 0.5f) {
+                canvas.drawArc(
+                    rect, 140f, sweep, false,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        style = Paint.Style.STROKE
+                        this.strokeWidth = strokeW
+                        strokeCap = Paint.Cap.ROUND
+                        color = p.accent
+                    },
+                )
+            }
+            val pctP = makePaint(p.inkPrimary, diameter * 0.165f, typefaces.bold, tnum = true, align = Paint.Align.CENTER)
+            val doneP = makePaint(p.inkSecondary, diameter * 0.082f, typefaces.medium, tnum = false, align = Paint.Align.CENTER)
+            canvas.drawText("${report.completionRatePercent}%", cx, cy + pctP.textSize * 0.18f, pctP)
+            canvas.drawText("done", cx, cy + pctP.textSize * 0.18f + doneP.textSize * 1.25f, doneP)
+        }
     }
 
     private fun drawBentoSleepTile(
@@ -914,37 +1149,66 @@ object StoryCardRenderer {
         scale: Float,
         isTall: Boolean,
     ) {
-        drawPanel(canvas, rect, 40f * scale, p, strokePx = 1.5f * scale)
-        val pad = 38f * scale
-        val lblP = makePaint(p.inkMuted, (if (isTall) 24f else 20f) * scale, typefaces.medium, tnum = false)
-        canvas.drawText("Sleep & wake", rect.left + pad, rect.top + pad + lblP.textSize * 0.8f, lblP)
+        drawGradientPanel(canvas, rect, 44f * scale, p.sleepFill, p.sleepFillEnd, p, 1.5f * scale)
+        drawCornerWatermark(canvas, rect, 44f * scale, WatermarkKind.CLOVER, p.sleepAccent, if (p.isLight) 16 else 20, atTopEnd = false)
+        val pad = 34f * scale
 
-        val valP = makePaint(p.inkPrimary, (if (isTall) 44f else 34f) * scale, typefaces.semiBold, tnum = true, letterSpacingEm = -0.03f)
-        val valY = rect.top + pad + lblP.textSize + (if (isTall) 52f else 42f) * scale
+        drawScallopedHaloIcon(canvas, rect.left + pad + 34f * scale, rect.top + pad + 34f * scale, 68f * scale, p.sleepAccent, p.sleepAccent, if (p.isLight) 0xFFFFFFFF.toInt() else 0xFF101836.toInt(), PosterIconKind.MOON, scale)
+        val lblP = makePaint(p.inkSecondary, (if (isTall) 23f else 20f) * scale, typefaces.medium, tnum = false)
+        canvas.drawText("Sleep & wake", rect.left + pad + 82f * scale, rect.top + pad + 42f * scale, lblP)
+
+        val valP = makePaint(p.inkPrimary, (if (isTall) 40f else 33f) * scale, typefaces.bold, tnum = true, letterSpacingEm = -0.03f)
+        val valY = rect.top + pad + (if (isTall) 132f else 112f) * scale
         canvas.drawText(metrics.sleepWakeHeadline, rect.left + pad, valY, valP)
 
-        if (metrics.sleepWakeSubline.isNotBlank()) {
-            val subP = makePaint(p.inkSecondary, (if (isTall) 22f else 18f) * scale, typefaces.regular, tnum = true)
-            canvas.drawText(metrics.sleepWakeSubline, rect.left + pad, valY + 34f * scale, subP)
+        var nextY = valY + 38f * scale
+        metrics.driftLabel?.let { dLabel ->
+            val badgeColor = if (metrics.driftIsLate) p.lateColor else p.hitColor
+            val dP = makePaint(badgeColor, (if (isTall) 20f else 18f) * scale, typefaces.semiBold, tnum = true, align = Paint.Align.CENTER)
+            val bw = dP.measureText(dLabel) + 24f * scale
+            val bh = 34f * scale
+            val bRect = RectF(rect.left + pad, nextY - bh + 8f * scale, rect.left + pad + bw, nextY + 8f * scale)
+            canvas.drawPath(buildG2AndroidPath(bRect, bh * 0.45f, DEFAULT_SMOOTHING), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(badgeColor, if (p.isLight) 34 else 48) })
+            canvas.drawText(dLabel, bRect.centerX(), bRect.centerY() + dP.textSize * 0.34f, dP)
+            nextY = bRect.bottom + 20f * scale
         }
 
-        // Clean mini floating band chart (Weekly/Monthly) or Wake/Sleep pill bar (Daily)
-        val chartTop = valY + (if (isTall) 64f else 48f) * scale
-        val chartBottom = rect.bottom - pad
-        if (chartBottom - chartTop < 26f * scale) return
+        val chartTop = nextY + 14f * scale
+        val chartBottom = rect.bottom - pad - 10f * scale
+        if (chartBottom - chartTop < 30f * scale) return
 
         val points = report.sleepWakePoints
         if (report.period == ReportPeriod.DAILY) {
-            val trackH = 14f * scale
+            val trackH = 18f * scale
             val cy = (chartTop + chartBottom) / 2f
             val trackRect = RectF(rect.left + pad, cy - trackH / 2f, rect.right - pad, cy + trackH / 2f)
             canvas.drawPath(buildG2AndroidPath(trackRect, trackH / 2f, DEFAULT_SMOOTHING), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.trackBg })
             val pt = points.firstOrNull()
             if (pt != null) {
-                val span = trackRect.width()
-                fun xFor(m: Int) = trackRect.left + (ReportAggregator.normalizeMinuteOfDay(m) / 1440f) * span
-                pt.actualWakeMin?.let { canvas.drawCircle(xFor(it), cy, 12f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.accent }) }
-                pt.actualSleepMin?.let { canvas.drawCircle(xFor(it), cy, 12f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.hitColor }) }
+                fun xFor(m: Int) = trackRect.left + (ReportAggregator.normalizeMinuteOfDay(m) / 1440f) * trackRect.width()
+                val wAct = pt.actualWakeMin
+                val sAct = pt.actualSleepMin
+                if (wAct != null && sAct != null) {
+                    val sx = min(xFor(wAct), xFor(sAct))
+                    val ex = maxOf(xFor(wAct), xFor(sAct))
+                    val spanR = RectF(sx, trackRect.top, maxOf(ex, sx + trackH), trackRect.bottom)
+                    canvas.drawPath(
+                        buildG2AndroidPath(spanR, trackH / 2f, DEFAULT_SMOOTHING),
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            shader = LinearGradient(sx, 0f, ex, 0f, withAlpha(p.hitColor, 180), withAlpha(p.sleepAccent, 210), Shader.TileMode.CLAMP)
+                        },
+                    )
+                }
+                val markerW = 14f * scale
+                val markerH = 34f * scale
+                wAct?.let {
+                    val mr = RectF(xFor(it) - markerW / 2f, cy - markerH / 2f, xFor(it) + markerW / 2f, cy + markerH / 2f)
+                    canvas.drawPath(buildG2AndroidPath(mr, markerW * 0.45f, DEFAULT_SMOOTHING), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.hitColor })
+                }
+                sAct?.let {
+                    val mr = RectF(xFor(it) - markerW / 2f, cy - markerH / 2f, xFor(it) + markerW / 2f, cy + markerH / 2f)
+                    canvas.drawPath(buildG2AndroidPath(mr, markerW * 0.45f, DEFAULT_SMOOTHING), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.sleepAccent })
+                }
             }
         } else if (points.isNotEmpty()) {
             val axisStart = -180f
@@ -956,9 +1220,9 @@ object StoryCardRenderer {
             }
             val availW = rect.width() - pad * 2f
             val step = availW / points.size.toFloat()
-            val barW = (step * if (points.size <= 7) 0.44f else 0.62f).coerceIn(6f * scale, 26f * scale)
+            val barW = (step * if (points.size <= 7) 0.48f else 0.64f).coerceIn(5f * scale, 22f * scale)
             val trackP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.trackBg }
-            val barP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.accent }
+            val barP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.sleepAccent }
             points.forEachIndexed { idx, pt ->
                 val left = rect.left + pad + idx * step + (step - barW) / 2f
                 val bg = RectF(left, chartTop, left + barW, chartBottom)
@@ -968,7 +1232,7 @@ object StoryCardRenderer {
                 if (sMin != null && wMin != null) {
                     val top = min(yFor(sMin), yFor(wMin))
                     val bot = maxOf(yFor(sMin), yFor(wMin))
-                    val bRect = RectF(left, top, left + barW, (top + maxOf(bot - top, 12f * scale)).coerceAtMost(chartBottom))
+                    val bRect = RectF(left, top, left + barW, (top + maxOf(bot - top, 14f * scale)).coerceAtMost(chartBottom))
                     canvas.drawPath(buildG2AndroidPath(bRect, barW * 0.45f, DEFAULT_SMOOTHING), barP)
                 }
             }
@@ -984,200 +1248,131 @@ object StoryCardRenderer {
         scale: Float,
         isTall: Boolean,
     ) {
-        drawPanel(canvas, rect, 40f * scale, p, strokePx = 1.5f * scale)
-        val pad = 38f * scale
-        val lblP = makePaint(p.inkMuted, (if (isTall) 24f else 20f) * scale, typefaces.medium, tnum = false)
-        canvas.drawText("Hydration", rect.left + pad, rect.top + pad + lblP.textSize * 0.8f, lblP)
+        drawGradientPanel(canvas, rect, 44f * scale, p.hydrationFill, p.hydrationFillEnd, p, 1.5f * scale)
+        drawCornerWatermark(canvas, rect, 44f * scale, WatermarkKind.SCALLOP, p.hydroAccent, if (p.isLight) 16 else 22, atTopEnd = false)
+        val pad = 34f * scale
 
-        val ratioText = metrics.hydrationHeadline.substringBefore(" ")
-        val valP = makePaint(p.inkPrimary, (if (isTall) 54f else 42f) * scale, typefaces.bold, tnum = true, letterSpacingEm = -0.04f)
-        val valY = rect.top + pad + lblP.textSize + (if (isTall) 62f else 48f) * scale
-        canvas.drawText(ratioText, rect.left + pad, valY, valP)
+        drawScallopedHaloIcon(canvas, rect.left + pad + 34f * scale, rect.top + pad + 34f * scale, 68f * scale, p.hydroAccent, p.hydroAccent, if (p.isLight) 0xFFFFFFFF.toInt() else 0xFF0A2A25.toInt(), PosterIconKind.DROPLET, scale)
+        val lblP = makePaint(p.inkSecondary, (if (isTall) 23f else 20f) * scale, typefaces.medium, tnum = false)
+        canvas.drawText("Hydration", rect.left + pad + 82f * scale, rect.top + pad + 42f * scale, lblP)
 
-        val unitP = makePaint(p.inkSecondary, (if (isTall) 22f else 18f) * scale, typefaces.regular, tnum = true)
-        canvas.drawText("glasses", rect.left + pad, valY + 32f * scale, unitP)
+        val valP = makePaint(p.inkPrimary, (if (isTall) 46f else 38f) * scale, typefaces.bold, tnum = true, letterSpacingEm = -0.04f)
+        val valY = rect.top + pad + (if (isTall) 136f else 114f) * scale
+        canvas.drawText("${metrics.hydrationHeadline} glasses", rect.left + pad, valY, valP)
 
         if (metrics.hydrationSubline.isNotBlank()) {
-            val subP = makePaint(p.inkMuted, (if (isTall) 19f else 16f) * scale, typefaces.medium, tnum = true)
-            canvas.drawText(metrics.hydrationSubline.substringBefore(" \u00B7 "), rect.left + pad, rect.bottom - pad, subP)
+            val subP = makePaint(p.inkSecondary, (if (isTall) 21f else 18f) * scale, typefaces.medium, tnum = true)
+            canvas.drawText(metrics.hydrationSubline, rect.left + pad, valY + 34f * scale, subP)
         }
 
-        // Clean vertical G2 fill bar anchored neatly on the right side
-        val barW = 28f * scale
-        val barTop = rect.top + pad + 18f * scale
-        val barBottom = rect.bottom - pad - (if (metrics.hydrationSubline.isNotBlank()) 32f * scale else 0f)
-        if (barBottom - barTop > 40f * scale) {
-            val barRect = RectF(rect.right - pad - barW, barTop, rect.right - pad, barBottom)
-            canvas.drawPath(buildG2AndroidPath(barRect, barW * 0.45f, DEFAULT_SMOOTHING), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.trackBg })
-            val fillH = ((barBottom - barTop) * metrics.hydrationRatio).coerceAtLeast(if (metrics.hydrationRatio > 0f) 24f * scale else 0f)
-            if (fillH > 0f) {
-                val fRect = RectF(barRect.left, barBottom - fillH, barRect.right, barBottom)
-                val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = if (metrics.hydrationRatio >= 1f) p.hitColor else p.accent
-                }
-                canvas.drawPath(buildG2AndroidPath(fRect, barW * 0.45f, DEFAULT_SMOOTHING), fillPaint)
-            }
-        }
+        // Smooth high-DPI Wavy Progress Indicator matching in-app widget
+        val waveH = 38f * scale
+        val waveY = rect.bottom - pad - waveH - 22f * scale
+        drawWavyProgressBar(
+            canvas = canvas,
+            rect = RectF(rect.left + pad, waveY, rect.right - pad, waveY + waveH),
+            ratio = metrics.hydrationRatio,
+            activeColor = if (metrics.hydrationRatio >= 1f) p.hitColor else p.hydroAccent,
+            trackColor = p.trackBg,
+            endDotColor = p.inkPrimary,
+            scale = scale,
+        )
     }
 
-    /**
-     * Layout 3: Minimal Story - 65% full-bleed atmospheric backdrop + giant score typography
-     * + 2 to 3 compact translucent/tonal telemetry pills pinned along the bottom margin.
-     */
-    private fun drawMinimalLayout(
+    private fun drawEditorialPillStrip(
         canvas: Canvas,
-        width: Float,
-        height: Float,
-        padX: Float,
-        topPad: Float,
-        bottomPad: Float,
-        scale: Float,
-        isTall: Boolean,
-        report: InhabitReport,
-        metrics: ActiveMetrics,
+        rect: RectF,
+        iconKind: PosterIconKind,
+        label: String,
+        headline: String,
+        subline: String,
+        fillStart: Int,
+        fillEnd: Int,
+        accent: Int,
         p: StoryPalette,
         typefaces: StoryTypefaces,
-        brandMark: Bitmap?,
+        scale: Float,
+        isTall: Boolean,
+        isLate: Boolean = false,
+        wavyRatio: Float? = null,
     ) {
-        drawHeaderRow(canvas, width, padX, topPad, scale, report, p, typefaces, brandMark)
+        drawGradientPanel(canvas, rect, 36f * scale, fillStart, fillEnd, p, 1.4f * scale)
+        val pad = 28f * scale
+        drawScallopedHaloIcon(canvas, rect.left + pad + 28f * scale, rect.top + pad + 28f * scale, 56f * scale, accent, accent, if (p.isLight) 0xFFFFFFFF.toInt() else 0xFF101322.toInt(), iconKind, scale)
+        val lblP = makePaint(p.inkSecondary, (if (isTall) 21f else 18f) * scale, typefaces.medium, tnum = false)
+        canvas.drawText(label, rect.left + pad + 70f * scale, rect.top + pad + 35f * scale, lblP)
 
-        // Giant atmospheric ring motif floating subtly behind hero numeral
-        val heroCy = height * (if (isTall) 0.43f else 0.44f)
-        val haloD = (if (isTall) 560f else 420f) * scale
-        drawPrecisionRing(
-            canvas,
-            cx = width / 2f,
-            cy = heroCy,
-            diameter = haloD,
-            strokeW = 10f * scale,
-            score = report.rhythmScore,
-            p = p,
-            trackAlphaOverride = 0.08f,
-        )
+        val valP = makePaint(p.inkPrimary, (if (isTall) 32f else 26f) * scale, typefaces.bold, tnum = true, letterSpacingEm = -0.025f)
+        canvas.drawText(headline, rect.left + pad, rect.centerY() + (if (isTall) 28f else 24f) * scale, valP)
 
-        val stateP = makePaint(
-            p.accent, (if (isTall) 38f else 32f) * scale, typefaces.medium,
-            tnum = false, letterSpacingEm = -0.02f, align = Paint.Align.CENTER,
-        )
-        val scoreSize = (if (isTall) 280f else 220f) * scale
-        val scoreP = makePaint(
-            p.inkPrimary, scoreSize, typefaces.bold,
-            tnum = true, letterSpacingEm = -0.06f, align = Paint.Align.CENTER,
-        )
-        val scoreBase = heroCy + scoreSize * 0.28f
-        canvas.drawText(stateHeadlineFor(report.tier), width / 2f, scoreBase - scoreSize * 0.78f, stateP)
-        canvas.drawText(report.rhythmScore.toString(), width / 2f, scoreBase, scoreP)
-
-        val summary = heroSummaryLine(report)
-        if (summary.isNotBlank()) {
-            val sumP = makePaint(
-                p.inkSecondary, (if (isTall) 29f else 24f) * scale, typefaces.medium,
-                tnum = true, align = Paint.Align.CENTER,
-            )
-            canvas.drawText(summary, width / 2f, scoreBase + (if (isTall) 72f else 54f) * scale, sumP)
+        if (wavyRatio != null) {
+            val waveRect = RectF(rect.left + pad, rect.bottom - pad - 24f * scale, rect.right - pad, rect.bottom - pad)
+            drawWavyProgressBar(canvas, waveRect, wavyRatio, accent, p.trackBg, p.inkPrimary, scale * 0.72f)
+        } else if (subline.isNotBlank()) {
+            val sColor = if (isLate) p.lateColor else p.inkSecondary
+            val sP = makePaint(sColor, (if (isTall) 20f else 17f) * scale, typefaces.semiBold, tnum = true)
+            canvas.drawText(subline, rect.left + pad, rect.bottom - pad + 2f * scale, sP)
         }
-
-        // Bottom 2-3 compact telemetry pills (only non-empty metrics!)
-        val pills = ArrayList<String>(3)
-        if (metrics.hasSleepOrWake && metrics.sleepWakeHeadline.isNotBlank()) {
-            pills.add(metrics.sleepWakeHeadline)
-        }
-        if (metrics.hasHydration) {
-            pills.add(metrics.hydrationHeadline)
-        }
-        if (report.currentStreakDays > 0 && pills.size < 3) {
-            pills.add("${report.currentStreakDays}d streak")
-        }
-        if (pills.isNotEmpty()) {
-            val pillP = makePaint(p.inkPrimary, (if (isTall) 25f else 22f) * scale, typefaces.semiBold, tnum = true, align = Paint.Align.CENTER)
-            val pillH = (if (isTall) 74f else 62f) * scale
-            val pillGap = 16f * scale
-            val widths = pills.map { pillP.measureText(it) + 52f * scale }
-            val totalRowW = widths.sum() + pillGap * (pills.size - 1)
-            val pillY = height - bottomPad - (if (isTall) 118f else 92f) * scale
-            if (totalRowW <= width - padX * 1.4f) {
-                var px = (width - totalRowW) / 2f
-                pills.forEachIndexed { idx, label ->
-                    val r = RectF(px, pillY - pillH, px + widths[idx], pillY)
-                    drawPanel(canvas, r, pillH * 0.5f, p, strokePx = 1.4f * scale)
-                    canvas.drawText(label, r.centerX(), r.centerY() + pillP.textSize * 0.34f, pillP)
-                    px += widths[idx] + pillGap
-                }
-            } else {
-                // Wrap nicely into 2 centered rows on very wide values
-                val topRow = pills.take(2)
-                val topW = topRow.map { pillP.measureText(it) + 46f * scale }
-                var tx = (width - (topW.sum() + pillGap)) / 2f
-                topRow.forEachIndexed { idx, label ->
-                    val r = RectF(tx, pillY - pillH * 2f - pillGap, tx + topW[idx], pillY - pillH - pillGap)
-                    drawPanel(canvas, r, pillH * 0.5f, p, strokePx = 1.4f * scale)
-                    canvas.drawText(label, r.centerX(), r.centerY() + pillP.textSize * 0.34f, pillP)
-                    tx += topW[idx] + pillGap
-                }
-                if (pills.size == 3) {
-                    val w3 = pillP.measureText(pills[2]) + 46f * scale
-                    val r3 = RectF((width - w3) / 2f, pillY - pillH, (width + w3) / 2f, pillY)
-                    drawPanel(canvas, r3, pillH * 0.5f, p, strokePx = 1.4f * scale)
-                    canvas.drawText(pills[2], r3.centerX(), r3.centerY() + pillP.textSize * 0.34f, pillP)
-                }
-            }
-        }
-
-        drawFooter(canvas, width, height, bottomPad, scale, p, typefaces)
     }
 
     private fun drawRoutineSection(
         canvas: Canvas,
         bounds: RectF,
         report: InhabitReport,
+        metrics: ActiveMetrics,
+        showTaskNames: Boolean,
         p: StoryPalette,
         typefaces: StoryTypefaces,
         scale: Float,
         isTall: Boolean,
-        boxed: Boolean,
     ) {
         val headerLabel = when (report.period) {
-            ReportPeriod.DAILY -> "Routine"
+            ReportPeriod.DAILY -> if (showTaskNames) "Routine" else "Daily summary"
             ReportPeriod.WEEKLY -> "This week"
             ReportPeriod.MONTHLY -> "This month"
         }
-        val lblP = makePaint(p.inkMuted, (if (isTall) 24f else 20f) * scale, typefaces.medium, tnum = false)
-        canvas.drawText(headerLabel, bounds.left, bounds.top + lblP.textSize * 0.85f, lblP)
+        drawScallopedHaloIcon(canvas, bounds.left + 26f * scale, bounds.top + 26f * scale, 52f * scale, p.accent, p.accent, if (p.isLight) 0xFFFFFFFF.toInt() else 0xFF13141E.toInt(), PosterIconKind.CHECKLIST, scale)
+        val lblP = makePaint(p.inkPrimary, (if (isTall) 28f else 23f) * scale, typefaces.semiBold, tnum = false)
+        canvas.drawText(headerLabel, bounds.left + 68f * scale, bounds.top + 34f * scale, lblP)
 
-        val countP = makePaint(p.inkMuted, (if (isTall) 22f else 18f) * scale, typefaces.medium, tnum = true, align = Paint.Align.RIGHT)
-        canvas.drawText("${report.completedTasks} of ${report.scheduledTasks}", bounds.right, bounds.top + lblP.textSize * 0.85f, countP)
+        val countP = makePaint(p.inkSecondary, (if (isTall) 24f else 20f) * scale, typefaces.semiBold, tnum = true, align = Paint.Align.RIGHT)
+        canvas.drawText("${report.completedTasks} of ${report.scheduledTasks}", bounds.right, bounds.top + 34f * scale, countP)
 
-        val bodyTop = bounds.top + lblP.textSize + (if (boxed) 22f else 18f) * scale
+        val bodyTop = bounds.top + 74f * scale
         val bodyBottom = bounds.bottom
-        val bodyH = (bodyBottom - bodyTop).coerceAtLeast(36f * scale)
+        val bodyH = (bodyBottom - bodyTop).coerceAtLeast(48f * scale)
 
         when (report.period) {
             ReportPeriod.DAILY -> {
+                if (!showTaskNames || report.dailyTasks.isEmpty()) {
+                    // Sleek privacy summary + completion wave bar instead of blank void
+                    val bigPct = makePaint(p.inkPrimary, (if (isTall) 58f else 44f) * scale, typefaces.bold, tnum = true)
+                    canvas.drawText("${report.completionRatePercent}% complete", bounds.left, bodyTop + bodyH * 0.36f, bigPct)
+                    val waveRect = RectF(bounds.left, bodyTop + bodyH * 0.56f, bounds.right, bodyTop + bodyH * 0.56f + 34f * scale)
+                    drawWavyProgressBar(canvas, waveRect, (report.completionRatePercent / 100f).coerceIn(0f, 1f), p.accent, p.trackBg, p.inkPrimary, scale)
+                    return
+                }
                 val maxRows = if (isTall) 5 else 3
                 val rows = report.dailyTasks.take(maxRows)
-                if (rows.isEmpty()) return
-                val step = bodyH / rows.size.toFloat()
-                val titleP = makePaint(p.inkPrimary, (if (isTall) 28f else 23f) * scale, typefaces.medium, tnum = false)
-                val timeP = makePaint(p.inkSecondary, (if (isTall) 25f else 21f) * scale, typefaces.medium, tnum = true, align = Paint.Align.RIGHT)
-                val divP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.divider; strokeWidth = 1.2f * scale }
-                val dotDone = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.hitColor }
-                val dotTodo = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.trackBg }
+                val rowGap = 12f * scale
+                val rowH = ((bodyH - rowGap * (rows.size - 1)) / rows.size.toFloat()).coerceAtMost(84f * scale)
+                val titleP = makePaint(p.inkPrimary, (if (isTall) 26f else 22f) * scale, typefaces.medium, tnum = false)
+                val timeP = makePaint(p.inkSecondary, (if (isTall) 23f else 19f) * scale, typefaces.semiBold, tnum = true, align = Paint.Align.RIGHT)
                 rows.forEachIndexed { idx, row ->
-                    val cy = bodyTop + idx * step + step * 0.5f
-                    val r = 9.5f * scale
-                    canvas.drawCircle(bounds.left + r, cy, r, if (row.isCompleted) dotDone else dotTodo)
-                    canvas.drawText(row.title.take(26), bounds.left + r * 2f + 18f * scale, cy + titleP.textSize * 0.34f, titleP)
+                    val rTop = bodyTop + idx * (rowH + rowGap)
+                    val rRect = RectF(bounds.left, rTop, bounds.right, rTop + rowH)
+                    canvas.drawPath(buildG2AndroidPath(rRect, 22f * scale, DEFAULT_SMOOTHING), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.innerChip })
+                    val checkCx = rRect.left + 32f * scale
+                    val checkR = 13f * scale
+                    val dotColor = if (row.isCompleted) p.hitColor else p.trackBg
+                    canvas.drawCircle(checkCx, rRect.centerY(), checkR, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(dotColor, if (row.isCompleted) 230 else 160) })
+                    canvas.drawText(row.title.take(24), checkCx + 28f * scale, rRect.centerY() + titleP.textSize * 0.34f, titleP)
                     val trailing = when {
                         row.isInterval -> "${row.completedCount}/${row.targetCount}"
                         row.actualCompletedMinuteOfDay != null -> ReportAggregator.formatMinute(row.actualCompletedMinuteOfDay)
-                        else -> ""
+                        else -> "Pending"
                     }
-                    if (trailing.isNotEmpty()) {
-                        canvas.drawText(trailing, bounds.right, cy + timeP.textSize * 0.34f, timeP)
-                    }
-                    if (boxed && idx < rows.lastIndex) {
-                        canvas.drawLine(bounds.left + r * 2f + 18f * scale, bodyTop + (idx + 1) * step, bounds.right, bodyTop + (idx + 1) * step, divP)
-                    }
+                    canvas.drawText(trailing, rRect.right - 22f * scale, rRect.centerY() + timeP.textSize * 0.34f, timeP)
                 }
             }
 
@@ -1186,19 +1381,20 @@ object StoryCardRenderer {
                 val rows = report.habitMatrix.take(maxRows)
                 if (rows.isEmpty()) return
                 val step = bodyH / rows.size.toFloat()
-                val labelW = bounds.width() * 0.44f
+                val labelW = bounds.width() * 0.42f
                 val colW = (bounds.width() - labelW) / 7f
-                val titleP = makePaint(p.inkPrimary, (if (isTall) 26f else 22f) * scale, typefaces.medium, tnum = false)
-                val dotSize = min(colW * 0.56f, step * 0.54f).coerceAtMost(32f * scale)
+                val titleP = makePaint(p.inkPrimary, (if (isTall) 25f else 21f) * scale, typefaces.medium, tnum = false)
+                val dotSize = min(colW * 0.58f, step * 0.56f).coerceAtMost(36f * scale)
                 rows.forEachIndexed { rIdx, row ->
                     val cy = bodyTop + rIdx * step + step * 0.5f
-                    canvas.drawText(row.title.take(18), bounds.left, cy + titleP.textSize * 0.34f, titleP)
+                    val display = if (showTaskNames) row.title.take(16) else "Habit ${rIdx + 1}"
+                    canvas.drawText(display, bounds.left, cy + titleP.textSize * 0.34f, titleP)
                     row.cells.take(7).forEachIndexed { cIdx, state ->
                         val cx = bounds.left + labelW + cIdx * colW + colW / 2f
                         val cColor = when (state) {
                             MatrixCellState.COMPLETED -> p.hitColor
                             MatrixCellState.COMPLETED_SNOOZED -> p.accent
-                            MatrixCellState.MISSED -> withAlpha(p.inkMuted, 64)
+                            MatrixCellState.MISSED -> withAlpha(p.lateColor, 86)
                             MatrixCellState.FUTURE -> p.trackBg
                             MatrixCellState.NOT_SCHEDULED -> Color.TRANSPARENT
                         }
@@ -1233,9 +1429,9 @@ object StoryCardRenderer {
                     val fillColor = when {
                         cell.isFuture || score == null -> p.trackBg
                         score >= 90 -> p.accent
-                        score >= 75 -> withAlpha(p.accent, 185)
-                        score >= 55 -> withAlpha(p.accent, 118)
-                        score > 0 -> withAlpha(p.accent, 64)
+                        score >= 75 -> withAlpha(p.accent, 195)
+                        score >= 55 -> withAlpha(p.accent, 130)
+                        score > 0 -> withAlpha(p.accent, 68)
                         else -> p.trackBg
                     }
                     canvas.drawPath(
@@ -1247,45 +1443,149 @@ object StoryCardRenderer {
         }
     }
 
-    private fun drawPrecisionRing(
+    private fun drawWavyProgressBar(
         canvas: Canvas,
-        cx: Float,
-        cy: Float,
-        diameter: Float,
-        strokeW: Float,
-        score: Int,
-        p: StoryPalette,
-        trackAlphaOverride: Float? = null,
+        rect: RectF,
+        ratio: Float,
+        activeColor: Int,
+        trackColor: Int,
+        endDotColor: Int,
+        scale: Float,
     ) {
-        val half = diameter / 2f - strokeW / 2f
-        val rect = RectF(cx - half, cy - half, cx + half, cy + half)
-        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = strokeW
-            strokeCap = Paint.Cap.ROUND
-            color = if (trackAlphaOverride != null) {
-                withAlpha(p.inkPrimary, (trackAlphaOverride * 255).toInt())
-            } else {
-                p.trackBg
+        val cy = rect.centerY()
+        val sw = (11f * scale).coerceAtLeast(2.2f)
+        val amp = (rect.height() * 0.28f).coerceAtLeast(1.8f)
+        val clamped = ratio.coerceIn(0f, 1f)
+        val splitX = rect.left + rect.width() * clamped
+
+        // Flat trailing track
+        if (splitX < rect.right) {
+            canvas.drawLine(
+                splitX, cy, rect.right, cy,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = sw * 0.85f
+                    strokeCap = Paint.Cap.ROUND
+                    color = trackColor
+                },
+            )
+        }
+        // Smooth sine wave active fill
+        if (clamped > 0.01f) {
+            val wavelength = (58f * scale).coerceAtLeast(12f)
+            val path = Path()
+            val steps = ((splitX - rect.left) / (3f * scale).coerceAtLeast(1f)).toInt().coerceIn(8, 220)
+            for (i in 0..steps) {
+                val x = rect.left + (splitX - rect.left) * (i / steps.toFloat())
+                val y = cy + sin((x - rect.left) / wavelength * 2.0 * PI).toFloat() * amp
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
-        }
-        val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = strokeW
-            strokeCap = Paint.Cap.ROUND
-            color = p.accent
-        }
-        canvas.drawArc(rect, -90f, 360f, false, trackPaint)
-        val sweep = 360f * (score.coerceIn(0, 100) / 100f)
-        if (sweep > 0.5f) {
-            canvas.drawArc(rect, -90f, sweep, false, arcPaint)
+            canvas.drawPath(
+                path,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = sw
+                    strokeCap = Paint.Cap.ROUND
+                    strokeJoin = Paint.Join.ROUND
+                    color = activeColor
+                },
+            )
+            val endY = cy + sin((splitX - rect.left) / wavelength * 2.0 * PI).toFloat() * amp
+            canvas.drawCircle(splitX, endY, sw * 0.62f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = endDotColor })
         }
     }
 
-    private fun drawPanel(
+    private fun drawScallopedHaloIcon(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        size: Float,
+        haloColor: Int,
+        coreColor: Int,
+        iconTint: Int,
+        kind: PosterIconKind,
+        scale: Float,
+    ) {
+        canvas.drawPath(
+            buildScallopedPath(cx, cy, size * 0.56f, 8, 0.10f),
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(haloColor, 26) },
+        )
+        canvas.drawPath(
+            buildScallopedPath(cx, cy, size * 0.48f, 8, 0.10f),
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(haloColor, 50) },
+        )
+        canvas.drawPath(
+            buildScallopedPath(cx, cy, size * 0.39f, 8, 0.11f),
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = coreColor },
+        )
+        val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = iconTint
+            style = Paint.Style.STROKE
+            strokeWidth = 3.2f * scale
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val r = size * 0.16f
+        when (kind) {
+            PosterIconKind.MOON -> {
+                val p = Path().apply {
+                    addCircle(cx, cy, r, Path.Direction.CW)
+                }
+                val cut = Path().apply {
+                    addCircle(cx + r * 0.52f, cy - r * 0.36f, r * 0.85f, Path.Direction.CW)
+                }
+                p.op(cut, Path.Op.DIFFERENCE)
+                canvas.drawPath(p, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = iconTint })
+            }
+            PosterIconKind.DROPLET -> {
+                val p = Path().apply {
+                    moveTo(cx, cy - r * 1.15f)
+                    cubicTo(cx + r * 0.95f, cy - r * 0.05f, cx + r * 1.05f, cy + r * 0.95f, cx, cy + r * 1.0f)
+                    cubicTo(cx - r * 1.05f, cy + r * 0.95f, cx - r * 0.95f, cy - r * 0.05f, cx, cy - r * 1.15f)
+                    close()
+                }
+                canvas.drawPath(p, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = iconTint })
+            }
+            PosterIconKind.CHECKLIST -> {
+                val p = Path().apply {
+                    moveTo(cx - r * 0.9f, cy + r * 0.05f)
+                    lineTo(cx - r * 0.25f, cy + r * 0.7f)
+                    lineTo(cx + r * 0.95f, cy - r * 0.6f)
+                }
+                canvas.drawPath(p, iconPaint)
+            }
+        }
+    }
+
+    private fun drawCornerWatermark(
+        canvas: Canvas,
+        clipRect: RectF,
+        cornerRadius: Float,
+        kind: WatermarkKind,
+        tint: Int,
+        alpha: Int,
+        atTopEnd: Boolean,
+    ) {
+        canvas.save()
+        canvas.clipPath(buildG2AndroidPath(clipRect, cornerRadius, DEFAULT_SMOOTHING))
+        val r = min(clipRect.width(), clipRect.height()) * 0.34f
+        val cx = clipRect.right - r * 0.32f
+        val cy = if (atTopEnd) clipRect.top + r * 0.32f else clipRect.bottom - r * 0.32f
+        val path = when (kind) {
+            WatermarkKind.SCALLOP -> buildScallopedPath(cx, cy, r, 8, 0.12f)
+            WatermarkKind.CLOVER -> buildCloverPath(cx, cy, r)
+            WatermarkKind.PENTAGON -> buildPentagonPath(cx, cy, r)
+        }
+        canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(tint, alpha) })
+        canvas.restore()
+    }
+
+    private fun drawGradientPanel(
         canvas: Canvas,
         rect: RectF,
         radius: Float,
+        startColor: Int,
+        endColor: Int,
         p: StoryPalette,
         strokePx: Float,
     ) {
@@ -1294,7 +1594,11 @@ object StoryCardRenderer {
             path,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.FILL
-                color = p.surface
+                if (startColor == endColor) {
+                    color = startColor
+                } else {
+                    shader = LinearGradient(rect.left, rect.top, rect.right, rect.bottom, startColor, endColor, Shader.TileMode.CLAMP)
+                }
             },
         )
         if (p.hasSpecularRim) {
@@ -1303,15 +1607,33 @@ object StoryCardRenderer {
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.STROKE
                     strokeWidth = strokePx
-                    shader = LinearGradient(
-                        0f, rect.top, 0f, rect.bottom,
-                        p.rimTop, p.rimBottom,
-                        Shader.TileMode.CLAMP,
-                    )
+                    shader = LinearGradient(0f, rect.top, 0f, rect.bottom, p.rimTop, p.rimBottom, Shader.TileMode.CLAMP)
                 },
             )
         }
     }
+
+    private fun buildScallopedPath(cx: Float, cy: Float, radius: Float, lobes: Int, depthFraction: Float): Path {
+        val path = Path()
+        val steps = 120
+        val baseR = radius * (1f - depthFraction)
+        val amp = radius * depthFraction
+        for (i in 0..steps) {
+            val theta = (i.toDouble() / steps) * 2.0 * PI
+            val r = baseR + amp * cos(lobes * theta).toFloat()
+            val x = cx + r * cos(theta).toFloat()
+            val y = cy + r * sin(theta).toFloat()
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        return path
+    }
+
+    private fun buildCloverPath(cx: Float, cy: Float, radius: Float): Path =
+        buildScallopedPath(cx, cy, radius, lobes = 4, depthFraction = 0.22f)
+
+    private fun buildPentagonPath(cx: Float, cy: Float, radius: Float): Path =
+        buildScallopedPath(cx, cy, radius, lobes = 5, depthFraction = 0.12f)
 
     private fun makePaint(
         color: Int,
@@ -1333,7 +1655,6 @@ object StoryCardRenderer {
 
     /**
      * Exact closed-form G2 continuous squircle path matching Compose G2RoundedCornerShape.
-     * Clamps transition length p <= min(w, h) / 2 and tapers smoothing to 0 on full capsules.
      */
     fun buildG2AndroidPath(
         rect: RectF,
@@ -1383,83 +1704,47 @@ object StoryCardRenderer {
         path.moveTo(l + p, t)
         path.lineTo(rt - p, t)
 
-        // Top-right
         run {
             val cx = rt - r
             val cy = t + r
             val (sX, sY) = arcPt(cx, cy, -PI / 2.0 + alpha)
             val (eX, eY) = arcPt(cx, cy, -alpha)
-            path.cubicTo(
-                (rt - p + p1).toFloat(), t,
-                (sX - p2 * ca).toFloat(), (sY - p2 * sa).toFloat(),
-                sX, sY,
-            )
+            path.cubicTo((rt - p + p1).toFloat(), t, (sX - p2 * ca).toFloat(), (sY - p2 * sa).toFloat(), sX, sY)
             path.arcTo(RectF(cx - r, cy - r, cx + r, cy + r), -90f + arcStartDeg, arcSweepDeg, false)
-            path.cubicTo(
-                (eX + p2 * sa).toFloat(), (eY + p2 * ca).toFloat(),
-                rt, (t + p - p1).toFloat(),
-                rt, t + p,
-            )
+            path.cubicTo((eX + p2 * sa).toFloat(), (eY + p2 * ca).toFloat(), rt, (t + p - p1).toFloat(), rt, t + p)
         }
         path.lineTo(rt, b - p)
 
-        // Bottom-right
         run {
             val cx = rt - r
             val cy = b - r
             val (sX, sY) = arcPt(cx, cy, alpha)
             val (eX, eY) = arcPt(cx, cy, PI / 2.0 - alpha)
-            path.cubicTo(
-                rt, (b - p + p1).toFloat(),
-                (sX + p2 * sa).toFloat(), (sY - p2 * ca).toFloat(),
-                sX, sY,
-            )
+            path.cubicTo(rt, (b - p + p1).toFloat(), (sX + p2 * sa).toFloat(), (sY - p2 * ca).toFloat(), sX, sY)
             path.arcTo(RectF(cx - r, cy - r, cx + r, cy + r), arcStartDeg, arcSweepDeg, false)
-            path.cubicTo(
-                (eX - p2 * ca).toFloat(), (eY + p2 * sa).toFloat(),
-                (rt - p + p1).toFloat(), b,
-                rt - p, b,
-            )
+            path.cubicTo((eX - p2 * ca).toFloat(), (eY + p2 * sa).toFloat(), (rt - p + p1).toFloat(), b, rt - p, b)
         }
         path.lineTo(l + p, b)
 
-        // Bottom-left
         run {
             val cx = l + r
             val cy = b - r
             val (sX, sY) = arcPt(cx, cy, PI / 2.0 + alpha)
             val (eX, eY) = arcPt(cx, cy, PI - alpha)
-            path.cubicTo(
-                (l + p - p1).toFloat(), b,
-                (sX + p2 * ca).toFloat(), (sY + p2 * sa).toFloat(),
-                sX, sY,
-            )
+            path.cubicTo((l + p - p1).toFloat(), b, (sX + p2 * ca).toFloat(), (sY + p2 * sa).toFloat(), sX, sY)
             path.arcTo(RectF(cx - r, cy - r, cx + r, cy + r), 90f + arcStartDeg, arcSweepDeg, false)
-            path.cubicTo(
-                (eX - p2 * sa).toFloat(), (eY - p2 * ca).toFloat(),
-                l, (b - p + p1).toFloat(),
-                l, b - p,
-            )
+            path.cubicTo((eX - p2 * sa).toFloat(), (eY - p2 * ca).toFloat(), l, (b - p + p1).toFloat(), l, b - p)
         }
         path.lineTo(l, t + p)
 
-        // Top-left
         run {
             val cx = l + r
             val cy = t + r
             val (sX, sY) = arcPt(cx, cy, PI + alpha)
             val (eX, eY) = arcPt(cx, cy, 3.0 * PI / 2.0 - alpha)
-            path.cubicTo(
-                l, (t + p - p1).toFloat(),
-                (sX - p2 * sa).toFloat(), (sY + p2 * ca).toFloat(),
-                sX, sY,
-            )
+            path.cubicTo(l, (t + p - p1).toFloat(), (sX - p2 * sa).toFloat(), (sY + p2 * ca).toFloat(), sX, sY)
             path.arcTo(RectF(cx - r, cy - r, cx + r, cy + r), 180f + arcStartDeg, arcSweepDeg, false)
-            path.cubicTo(
-                (eX + p2 * ca).toFloat(), (eY - p2 * sa).toFloat(),
-                (l + p - p1).toFloat(), t,
-                l + p, t,
-            )
+            path.cubicTo((eX + p2 * ca).toFloat(), (eY - p2 * sa).toFloat(), (l + p - p1).toFloat(), t, l + p, t)
         }
 
         path.close()

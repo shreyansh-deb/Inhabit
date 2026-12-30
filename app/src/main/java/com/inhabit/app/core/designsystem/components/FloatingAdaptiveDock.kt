@@ -77,6 +77,7 @@ import androidx.compose.ui.util.lerp as lerpFloat
 import com.inhabit.app.core.audio.InhabitSoundEngine
 import com.inhabit.app.core.designsystem.LocalInhabitColors
 import com.inhabit.app.core.designsystem.LocalInhabitMotion
+import com.inhabit.app.core.designsystem.motion.AnchoredBadgeBox
 import com.inhabit.app.data.preferences.DockStyle
 import com.inhabit.app.data.preferences.GlassStyle
 import kotlinx.coroutines.CoroutineStart
@@ -185,6 +186,8 @@ fun FloatingAdaptiveDock(
     onTabSelected: (InhabitTab) -> Unit,
     modifier: Modifier = Modifier,
     soundEngine: InhabitSoundEngine? = null,
+    hasUpdateBadge: Boolean = false,
+    hasActiveShieldBadge: Boolean = false,
 ) {
     val colors = LocalInhabitColors.current
     val motion = LocalInhabitMotion.current
@@ -607,11 +610,14 @@ fun FloatingAdaptiveDock(
                             }
                         }
 
+                        val showBadge = (tab == InhabitTab.SETTINGS && hasUpdateBadge) ||
+                            (tab == InhabitTab.SHIELDS && hasActiveShieldBadge)
                         DraggableDockSlot(
                             tab = tab,
                             isSelected = tab == selectedTab,
                             dockStyle = dockStyle,
                             scale = clampedScale,
+                            showBadge = showBadge,
                             proximityProvider = { proximity },
                             activeIconTint = activeIconTint,
                             inactiveIconTint = inactiveIconTint,
@@ -635,6 +641,7 @@ private fun DraggableDockSlot(
     isSelected: Boolean,
     dockStyle: DockStyle,
     scale: Float,
+    showBadge: Boolean = false,
     proximityProvider: () -> Float,
     activeIconTint: Color,
     inactiveIconTint: Color,
@@ -647,6 +654,7 @@ private fun DraggableDockSlot(
     val iconColor = lerp(inactiveIconTint, activeIconTint, proximity)
     val labelColor = lerp(inactiveLabelTint, activeLabelTint, proximity)
     val labelWeight = if (proximity >= 0.5f) FontWeight.SemiBold else FontWeight.Medium
+    val badgeColor = if (proximity >= 0.5f) activeIconTint else MaterialTheme.colorScheme.primary
 
     Box(
         modifier = modifier.semantics(mergeDescendants = true) {
@@ -662,18 +670,30 @@ private fun DraggableDockSlot(
     ) {
         when (dockStyle) {
             DockStyle.ICONS_ONLY -> {
-                Icon(
-                    imageVector = tab.icon,
-                    contentDescription = null,
-                    tint = iconColor,
-                    modifier = Modifier
-                        .size((22f * scale).dp)
-                        .graphicsLayer {
-                            val s = 1f + (0.10f * proximity)
-                            scaleX = s
-                            scaleY = s
-                        },
-                )
+                AnchoredBadgeBox(
+                    showBadge = showBadge,
+                    badge = {
+                        Box(
+                            modifier = Modifier
+                                .size((7f * scale).dp)
+                                .clip(CircleShape)
+                                .background(badgeColor),
+                        )
+                    },
+                ) {
+                    Icon(
+                        imageVector = tab.icon,
+                        contentDescription = null,
+                        tint = iconColor,
+                        modifier = Modifier
+                            .size((22f * scale).dp)
+                            .graphicsLayer {
+                                val s = 1f + (0.10f * proximity)
+                                scaleX = s
+                                scaleY = s
+                            },
+                    )
+                }
             }
 
             DockStyle.LABELED -> {
@@ -686,18 +706,30 @@ private fun DraggableDockSlot(
                         modifier = Modifier.height((33f * scale).dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = null,
-                            tint = iconColor,
-                            modifier = Modifier
-                                .size((19f * scale).dp)
-                                .graphicsLayer {
-                                    val s = 1f + (0.10f * proximity)
-                                    scaleX = s
-                                    scaleY = s
-                                },
-                        )
+                        AnchoredBadgeBox(
+                            showBadge = showBadge,
+                            badge = {
+                                Box(
+                                    modifier = Modifier
+                                        .size((6.5f * scale).dp)
+                                        .clip(CircleShape)
+                                        .background(badgeColor),
+                                )
+                            },
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = null,
+                                tint = iconColor,
+                                modifier = Modifier
+                                    .size((19f * scale).dp)
+                                    .graphicsLayer {
+                                        val s = 1f + (0.10f * proximity)
+                                        scaleX = s
+                                        scaleY = s
+                                    },
+                            )
+                        }
                     }
                     Spacer(modifier = Modifier.height((1.5f * scale).dp))
                     Text(
@@ -721,18 +753,30 @@ private fun DraggableDockSlot(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(
-                        imageVector = tab.icon,
-                        contentDescription = null,
-                        tint = iconColor,
-                        modifier = Modifier
-                            .size((19.5f * scale).dp)
-                            .graphicsLayer {
-                                val s = 1f + (0.10f * proximity)
-                                scaleX = s
-                                scaleY = s
-                            },
-                    )
+                    AnchoredBadgeBox(
+                        showBadge = showBadge,
+                        badge = {
+                            Box(
+                                modifier = Modifier
+                                    .size((6.5f * scale).dp)
+                                    .clip(CircleShape)
+                                    .background(badgeColor),
+                            )
+                        },
+                    ) {
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = null,
+                            tint = iconColor,
+                            modifier = Modifier
+                                .size((19.5f * scale).dp)
+                                .graphicsLayer {
+                                    val s = 1f + (0.10f * proximity)
+                                    scaleX = s
+                                    scaleY = s
+                                },
+                        )
+                    }
                     Spacer(modifier = Modifier.height((2f * scale).dp))
                     Text(
                         text = tab.label,

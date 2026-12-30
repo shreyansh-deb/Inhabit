@@ -96,6 +96,7 @@ data class UserPreferences(
     val shieldsIntroDismissed: Boolean = false,
     val unlockedMilestones: Set<String> = emptySet(),
     val unlockedEasterEggs: Set<String> = emptySet(),
+    val discoveredCuriosities: Set<String> = emptySet(),
     val easterEggDailyKeys: Set<String> = emptySet(),
     val snoozedHabitTodayKeys: Set<String> = emptySet(),
     val shieldKeeperEarned: Boolean = false,
@@ -142,6 +143,7 @@ class UserPreferencesRepository(private val context: Context) {
         val SHIELDS_INTRO_DISMISSED = booleanPreferencesKey("shields_intro_dismissed")
         val UNLOCKED_MILESTONES = stringSetPreferencesKey("unlocked_milestones")
         val UNLOCKED_EASTER_EGGS = stringSetPreferencesKey("unlocked_easter_eggs")
+        val DISCOVERED_CURIOSITIES = stringSetPreferencesKey("discovered_curiosities")
         val EASTER_EGG_DAILY_KEYS = stringSetPreferencesKey("easter_egg_daily_keys")
         val SNOOZED_HABIT_TODAY_KEYS = stringSetPreferencesKey("snoozed_habit_today_keys")
         val SHIELD_KEEPER_EARNED = booleanPreferencesKey("shield_keeper_earned")
@@ -309,6 +311,19 @@ class UserPreferencesRepository(private val context: Context) {
             prefs[Keys.SHIELD_KEEPER_EARNED] = true
             val prevM = prefs[Keys.UNLOCKED_MILESTONES].orEmpty()
             prefs[Keys.UNLOCKED_MILESTONES] = prevM + "SHIELD_KEEPER"
+        }
+    }
+
+    suspend fun recordDiscoveredCuriosity(eggId: String) {
+        context.inhabitDataStore.edit { prefs ->
+            val current = prefs[Keys.DISCOVERED_CURIOSITIES].orEmpty()
+            prefs[Keys.DISCOVERED_CURIOSITIES] = current + eggId
+        }
+    }
+
+    suspend fun clearDiscoveredCuriosities() {
+        context.inhabitDataStore.edit { prefs ->
+            prefs[Keys.DISCOVERED_CURIOSITIES] = emptySet()
         }
     }
 
@@ -548,6 +563,7 @@ class UserPreferencesRepository(private val context: Context) {
             shieldsIntroDismissed = prefs[Keys.SHIELDS_INTRO_DISMISSED] ?: false,
             unlockedMilestones = prefs[Keys.UNLOCKED_MILESTONES].orEmpty(),
             unlockedEasterEggs = prefs[Keys.UNLOCKED_EASTER_EGGS].orEmpty(),
+            discoveredCuriosities = prefs[Keys.DISCOVERED_CURIOSITIES].orEmpty(),
             easterEggDailyKeys = prefs[Keys.EASTER_EGG_DAILY_KEYS].orEmpty(),
             snoozedHabitTodayKeys = prefs[Keys.SNOOZED_HABIT_TODAY_KEYS].orEmpty(),
             shieldKeeperEarned = prefs[Keys.SHIELD_KEEPER_EARNED] ?: false,

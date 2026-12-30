@@ -31,6 +31,7 @@ data class QuietWindowEntity(
     val daysOfWeekMask: Int = HabitEntity.ALL_DAYS_MASK,
     val afterWindowPolicy: String = QuietAfterWindowPolicy.DROP.name,
     val isEnabled: Boolean = false,
+    val sortOrder: Int = 0,
 ) {
     fun resolvedPolicy(): QuietAfterWindowPolicy =
         runCatching { QuietAfterWindowPolicy.valueOf(afterWindowPolicy) }

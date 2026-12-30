@@ -118,6 +118,10 @@ data class HeatmapDayCell(
     val dayOfMonth: Int,
     val rhythmScore: Int?,
     val isFuture: Boolean,
+    val completedTasks: Int = 0,
+    val scheduledTasks: Int = 0,
+    val hydrationLogged: Int = 0,
+    val hydrationTarget: Int = 0,
 )
 
 @Immutable
@@ -499,6 +503,16 @@ object ReportAggregator {
             var dayLogged = 0
             val dayEventEpochs = ArrayList<Long>()
             val dayEventMinutes = ArrayList<Int>()
+            val seenEventIds = HashSet<Long>()
+            val seenEpochs = HashSet<Long>()
+
+            fun recordHydrationEvent(ev: HydrationEventEntity) {
+                val isNew = if (ev.id > 0L) seenEventIds.add(ev.id) else seenEpochs.add(ev.timestampEpochMs)
+                if (isNew) {
+                    dayEventEpochs.add(ev.timestampEpochMs)
+                    dayEventMinutes.add(epochToMinuteOfDay(ev.timestampEpochMs, zoneId))
+                }
+            }
 
             for (habit in scheduledHydration) {
                 val log = logsByKey[habit.id to dateKey]
@@ -506,16 +520,12 @@ object ReportAggregator {
                 val loggedForHabit = maxOf(log?.completedCount ?: 0, events.size)
                 dayLogged += loggedForHabit
                 for (ev in events) {
-                    dayEventEpochs.add(ev.timestampEpochMs)
-                    dayEventMinutes.add(epochToMinuteOfDay(ev.timestampEpochMs, zoneId))
+                    recordHydrationEvent(ev)
                 }
             }
-            if (scheduledHydration.isEmpty()) {
-                val strayEvents = hydrationByDate[dateKey].orEmpty()
-                for (ev in strayEvents) {
-                    dayEventEpochs.add(ev.timestampEpochMs)
-                    dayEventMinutes.add(epochToMinuteOfDay(ev.timestampEpochMs, zoneId))
-                }
+            // Include any hydration events recorded on this date under legacy/renamed habit IDs
+            for (ev in hydrationByDate[dateKey].orEmpty()) {
+                recordHydrationEvent(ev)
             }
 
             val hitGoal = dayTarget > 0 && dayLogged >= dayTarget
@@ -536,15 +546,17 @@ object ReportAggregator {
                 ),
             )
 
-            if (!date.isAfter(today) && dayTarget > 0) {
-                hydrationActiveDays++
-                hydrationLoggedTotal += dayLogged
-                hydrationTargetTotal += dayTarget
-                if (hitGoal) hydrationGoalHitDays++
-                if (dayAvgGap != null) allGapAverages.add(dayAvgGap)
+            if (!date.isAfter(today)) {
                 allHydrationEventMinutes.addAll(dayEventMinutes)
-                val dayBuckets = computeHydrationBuckets(dayEventMinutes)
-                pacingScores.add(computePacingScore(dayLogged, dayTarget, dayBuckets))
+                if (dayAvgGap != null) allGapAverages.add(dayAvgGap)
+                if (dayTarget > 0) {
+                    hydrationActiveDays++
+                    hydrationLoggedTotal += dayLogged
+                    hydrationTargetTotal += dayTarget
+                    if (hitGoal) hydrationGoalHitDays++
+                    val dayBuckets = computeHydrationBuckets(dayEventMinutes)
+                    pacingScores.add(computePacingScore(dayLogged, dayTarget, dayBuckets))
+                }
             }
 
             if (date == anchorDate) {
@@ -741,6 +753,10 @@ object ReportAggregator {
                     dayOfMonth = date.dayOfMonth,
                     rhythmScore = dayScore,
                     isFuture = false,
+                    completedTasks = dDone,
+                    scheduledTasks = dSched,
+                    hydrationLogged = dHydrationLogged,
+                    hydrationTarget = dHydrationTarget,
                 )
             }
         }

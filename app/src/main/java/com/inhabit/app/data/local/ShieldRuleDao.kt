@@ -13,6 +13,9 @@ interface ShieldRuleDao {
     @Query("SELECT * FROM shield_rules ORDER BY id ASC")
     fun observeAllRules(): Flow<List<ShieldRuleEntity>>
 
+    @Query("SELECT * FROM shield_rules ORDER BY id ASC")
+    suspend fun getAllRulesOnce(): List<ShieldRuleEntity>
+
     @Query("SELECT * FROM shield_rules WHERE isActive = 1 ORDER BY id ASC")
     fun observeActiveRules(): Flow<List<ShieldRuleEntity>>
 

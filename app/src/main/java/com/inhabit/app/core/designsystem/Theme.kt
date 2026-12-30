@@ -26,6 +26,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.core.view.WindowCompat
+import com.inhabit.app.core.designsystem.motion.LocalReducedMotion
+import com.inhabit.app.core.designsystem.motion.MotionMath
 import com.inhabit.app.data.local.HabitColorTone
 import com.inhabit.app.data.preferences.AccentPalette
 import com.inhabit.app.data.preferences.AppFont
@@ -319,8 +321,15 @@ fun InhabitTheme(
         tonalSpecs = animatedTonalMap,
     )
 
+    val systemAnimatorScale = MotionMath.readSystemAnimatorScale(context)
+    val reducedMotion = MotionMath.isReducedMotion(
+        disableAnimations = disableAnimations,
+        performanceMode = performanceMode,
+        systemAnimatorScale = systemAnimatorScale,
+    )
+
     val motionConfig = InhabitMotionConfig(
-        animationsEnabled = !disableAnimations,
+        animationsEnabled = !reducedMotion,
         performanceMode = performanceMode,
     )
 
@@ -339,6 +348,7 @@ fun InhabitTheme(
     CompositionLocalProvider(
         LocalInhabitColors provides extendedColors,
         LocalInhabitMotion provides motionConfig,
+        LocalReducedMotion provides reducedMotion,
         LocalInhabitFontScale provides fontScale,
         LocalInhabitFontFamily provides activeFontFamily,
         LocalInhabitGlassStyle provides glassStyle,

@@ -65,6 +65,10 @@ import com.inhabit.app.core.designsystem.ScallopedCookieShape
 import com.inhabit.app.core.designsystem.inhabitTabularMetricStyle
 import com.inhabit.app.core.designsystem.components.ExpressiveSwitch
 import com.inhabit.app.core.designsystem.components.tactilePressScale
+import com.inhabit.app.core.designsystem.motion.MorphPausePlayIcon
+import com.inhabit.app.core.designsystem.motion.MorphSoundMuteIcon
+import com.inhabit.app.core.designsystem.motion.SyncedAccordionCard
+import com.inhabit.app.core.designsystem.motion.snappyResize
 import com.inhabit.app.data.local.entity.QuietAfterWindowPolicy
 import com.inhabit.app.data.local.entity.QuietWindowEntity
 
@@ -173,66 +177,37 @@ fun RoutineRulesSheet(
             }
 
             // Collapsible plain-English guide
-            Surface(
-                shape = G2RoundedCornerShape(22.dp),
-                color = colors.sheetField,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .animateContentSize(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMediumLow,
-                        ),
-                    ),
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                soundEngine.playSoftTap()
-                                showHelpCard = !showHelpCard
-                            }
-                            .padding(horizontal = 16.dp, vertical = 13.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = "How this works",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Icon(
-                            imageVector = if (showHelpCard) {
-                                Icons.Rounded.KeyboardArrowUp
-                            } else {
-                                Icons.Rounded.KeyboardArrowDown
-                            },
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    AnimatedVisibility(
-                        visible = showHelpCard,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically(),
-                    ) {
-                        Text(
-                            text = "Drop (Sleep): deletes missed alarms and snoozes so nothing wakes you. Hold & Resume (College): saves reminders and fires them when class ends. Silent Freeze holds alerts while muted until Ringing returns.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-                        )
-                    }
-                }
-            }
+            SyncedAccordionCard(
+                expanded = showHelpCard,
+                onToggle = {
+                    soundEngine.playSoftTap()
+                    showHelpCard = !showHelpCard
+                },
+                containerColor = colors.sheetField,
+                cornerRadius = 22.dp,
+                headerPaddingHorizontal = 16.dp,
+                headerPaddingVertical = 13.dp,
+                headerContent = {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = "How this works",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                },
+                bodyContent = {
+                    Text(
+                        text = "Drop (Sleep): deletes missed alarms and snoozes so nothing wakes you. Hold & Resume (College): saves reminders and fires them when class ends. Silent Freeze holds alerts while muted until Ringing returns.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            )
 
             // Quiet Windows (Sleep, College, custom)
             Surface(
@@ -389,11 +364,10 @@ fun RoutineRulesSheet(
                             .background(colors.sheetContainer),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.VolumeOff,
-                            contentDescription = null,
+                        MorphSoundMuteIcon(
+                            isMuted = respectRingerMode,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
+                            size = 20.dp,
                         )
                     }
                     Column(
@@ -430,7 +404,9 @@ fun RoutineRulesSheet(
             Surface(
                 shape = G2RoundedCornerShape(24.dp),
                 color = colors.sheetField,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .snappyResize(),
             ) {
                 Column(
                     modifier = Modifier.padding(18.dp),
@@ -448,11 +424,10 @@ fun RoutineRulesSheet(
                                 .background(colors.sheetContainer),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.NotificationsPaused,
-                                contentDescription = null,
+                            MorphPausePlayIcon(
+                                isPaused = !manualPauseEnabled,
                                 tint = if (manualPauseEnabled) colors.coral else MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp),
+                                size = 20.dp,
                             )
                         }
                         Column(

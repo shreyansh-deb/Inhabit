@@ -6,8 +6,10 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -37,6 +39,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.EmojiEvents
@@ -49,6 +53,7 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.WaterDrop
@@ -91,13 +96,24 @@ import com.inhabit.app.core.alarm.QuietWindowEndReceiver
 import com.inhabit.app.core.alarm.QuietWindowEvaluator
 import com.inhabit.app.core.alarm.ReminderFreezeWatcherService
 import com.inhabit.app.core.alarm.TestTriggerConstants
+import com.inhabit.app.core.backup.BackupParseResult
+import com.inhabit.app.core.backup.BackupSummary
+import com.inhabit.app.core.backup.InhabitBackupManager
+import com.inhabit.app.core.backup.InhabitBackupPayload
+import com.inhabit.app.core.easteregg.EasterEggEngine
+import com.inhabit.app.core.easteregg.EasterEggPreferences
+import com.inhabit.app.core.easteregg.EasterEggReaction
+import com.inhabit.app.core.easteregg.EasterEggSoundCue
+import com.inhabit.app.core.easteregg.PresencePosture
 import com.inhabit.app.core.permissions.InhabitPermissions
 import com.inhabit.app.core.shield.FocusShieldService
 import com.inhabit.app.data.local.StrictnessTier
 import com.inhabit.app.data.local.entity.QuietAfterWindowPolicy
 import com.inhabit.app.data.local.entity.QuietWindowEntity
 import com.inhabit.app.feature.lockdown.LockdownActivity
+import com.inhabit.app.feature.settings.BackupRestoreSheet
 import com.inhabit.app.feature.settings.DeveloperLabActions
+import com.inhabit.app.feature.settings.RestoreConfirmDialog
 import com.inhabit.app.core.designsystem.InhabitTheme
 import com.inhabit.app.core.designsystem.LocalInhabitColors
 import com.inhabit.app.core.designsystem.LocalInhabitGlassStyle
@@ -105,7 +121,8 @@ import com.inhabit.app.core.designsystem.LocalInhabitMotion
 import com.inhabit.app.core.designsystem.components.InhabitGlassSurface
 import com.inhabit.app.core.designsystem.components.InhabitSnackbarData
 import com.inhabit.app.core.designsystem.components.InhabitTab
-import com.inhabit.app.core.designsystem.components.ExpressiveSnackbarHost
+import com.inhabit.app.core.designsystem.components.ExpressiveSnackbarStackHost
+import com.inhabit.app.core.designsystem.motion.MotionMath
 import com.inhabit.app.core.designsystem.components.FloatingAdaptiveDock
 import com.inhabit.app.core.designsystem.components.LocalInhabitHazeState
 import com.inhabit.app.core.designsystem.components.tactilePressScale
@@ -135,6 +152,7 @@ import com.inhabit.app.data.local.HabitLogEntity
 import com.inhabit.app.data.local.entity.ShieldRuleType
 import com.inhabit.app.data.preferences.GlassStyle
 import com.inhabit.app.data.preferences.PerformanceMode
+import com.inhabit.app.data.preferences.ThemeMode
 import com.inhabit.app.data.preferences.UserPreferences
 import com.inhabit.app.data.preferences.UserPreferencesRepository
 import com.inhabit.app.di.AppContainer
@@ -155,6 +173,7 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
@@ -463,7 +482,10 @@ private fun InhabitRootApp(
     }
 
     var selectedTab by rememberSaveable { mutableStateOf(InhabitTab.TODAY) }
-    var snackbarData by remember { mutableStateOf<InhabitSnackbarData?>(null) }
+    var snackbarStack by remember { mutableStateOf<List<InhabitSnackbarData>>(emptyList()) }
+    val pushSnackbar: (InhabitSnackbarData) -> Unit = { data ->
+        snackbarStack = MotionMath.capVisibleBanners(snackbarStack + data, MotionMath.MAX_VISIBLE_BANNERS)
+    }
     var showHabitSheet by remember { mutableStateOf(false) }
     var editingHabit by remember { mutableStateOf<HabitEntity?>(null) }
     var isChildSheetOpen by remember { mutableStateOf(false) }
@@ -484,6 +506,212 @@ private fun InhabitRootApp(
 
     val updateUiState by updateManager.uiState.collectAsStateWithLifecycle()
     val pendingUpdateRelease by updateManager.pendingUpdateRelease.collectAsStateWithLifecycle()
+
+    val easterEggEngine = remember {
+        EasterEggEngine(initialDiscovered = preferences.discoveredCuriosities)
+    }
+    val easterEggPrefs = remember(prefsRepo) { EasterEggPreferences(prefsRepo) }
+    LaunchedEffect(preferences.discoveredCuriosities) {
+        easterEggEngine.syncDiscoveredFromStorage(preferences.discoveredCuriosities)
+    }
+
+    var presenceWobbleNonce by remember { mutableIntStateOf(0) }
+    var presencePokeNonce by remember { mutableIntStateOf(0) }
+    var presenceStubbornNonce by remember { mutableIntStateOf(0) }
+    var presenceOrbitNonce by remember { mutableIntStateOf(0) }
+    var presenceQuietPulseNonce by remember { mutableIntStateOf(0) }
+    var presenceRippleNonce by remember { mutableIntStateOf(0) }
+    var nightOwlGlow by remember { mutableStateOf(false) }
+    var nightOwlTickerLine by remember { mutableStateOf<String?>(null) }
+    var shakeHabitId by remember { mutableStateOf<Long?>(null) }
+    var shakeNonce by remember { mutableIntStateOf(0) }
+    var hydrationSurgeNonce by remember { mutableIntStateOf(0) }
+
+    var showBackupRestoreSheet by remember { mutableStateOf(false) }
+    var pendingRestorePayload by remember { mutableStateOf<InhabitBackupPayload?>(null) }
+    var pendingRestoreSummary by remember { mutableStateOf<BackupSummary?>(null) }
+
+    val presencePosture = remember(todayHabits, activeQuietState) {
+        if (activeQuietState.isActive) {
+            PresencePosture.RESTING
+        } else {
+            val scheduled = todayHabits.filter { it.habit.resolvedFrequency() != FrequencyType.INTERVAL }
+            if (scheduled.isEmpty()) {
+                PresencePosture.STEADY
+            } else {
+                val doneCount = scheduled.count { it.isCompleted }
+                val ratio = doneCount.toFloat() / scheduled.size.toFloat()
+                when {
+                    ratio >= 1f -> PresencePosture.THRIVING
+                    ratio >= 0.5f -> PresencePosture.STEADY
+                    ratio > 0f -> PresencePosture.SLIPPING
+                    else -> PresencePosture.WILTING
+                }
+            }
+        }
+    }
+
+    fun handleEasterEggReaction(
+        reaction: EasterEggReaction,
+        onUndoHydration: (() -> Unit)? = null,
+    ) {
+        when (reaction.soundCue) {
+            EasterEggSoundCue.INVERTED_WOOD_BLIP -> soundEngine.playInvertedWoodBlip()
+            EasterEggSoundCue.HYDRATION_FLOOD_ARPEGGIO -> soundEngine.playHydrationFloodArpeggio()
+            EasterEggSoundCue.PRESENCE_PING -> soundEngine.playPresencePing()
+            EasterEggSoundCue.LOW_WOOD_THUD -> soundEngine.playLowWoodThud()
+            EasterEggSoundCue.CLEAN_SWEEP_BLOOM -> soundEngine.playCleanSweepBloomChord()
+            EasterEggSoundCue.SOFT_TAP -> soundEngine.playSoftTap()
+        }
+        if (reaction.shakeHabitId != null) {
+            shakeHabitId = reaction.shakeHabitId
+            shakeNonce++
+        }
+        if (reaction.wobblePresence) presenceWobbleNonce++
+        if (reaction.surgeHydrationWave) hydrationSurgeNonce++
+        if (reaction.presenceStubbornUpright) presenceStubbornNonce++
+        if (reaction.presenceDotOrbit) presenceOrbitNonce++
+        if (reaction.presenceQuietPulse) presenceQuietPulseNonce++
+        if (reaction.nightOwlGlow) {
+            nightOwlGlow = true
+            nightOwlTickerLine = reaction.message
+        }
+        if (reaction.cleanSweepRipple) presenceRippleNonce++
+        if (reaction.newlyDiscovered) {
+            scope.launch { easterEggPrefs.recordDiscovered(reaction.id) }
+        }
+        pushSnackbar(
+            InhabitSnackbarData(
+                message = reaction.message,
+                actionLabel = if (reaction.hasUndoAction && onUndoHydration != null) "Undo" else null,
+                icon = when {
+                    reaction.useAmbientBadge -> Icons.Rounded.AutoAwesome
+                    reaction.surgeHydrationWave -> Icons.Rounded.WaterDrop
+                    else -> Icons.Rounded.EmojiEvents
+                },
+                onAction = if (reaction.hasUndoAction) onUndoHydration else null,
+                ambientBadgeLabel = if (reaction.useAmbientBadge) "Clean Sweep" else null,
+            ),
+        )
+    }
+
+    fun evaluateCleanSweepAfterChange(
+        updatedHabitId: Long,
+        updatedCount: Int,
+        updatedCompleted: Boolean,
+    ) {
+        val dateKey = currentDate.toString()
+        val projected = todayHabits.map { item ->
+            if (item.habit.id == updatedHabitId) {
+                item.copy(completedCount = updatedCount, isCompleted = updatedCompleted)
+            } else {
+                item
+            }
+        }
+        val scheduled = projected.filter { it.habit.resolvedFrequency() != FrequencyType.INTERVAL }
+        val hydration = projected.filter { it.habit.resolvedFrequency() == FrequencyType.INTERVAL }
+        val totalSnoozes = allSnoozeEvents
+            .filter { it.dateKey == dateKey }
+            .sumOf { it.count }
+        val sweep = easterEggEngine.onEvaluateCleanSweep(
+            dateKey = dateKey,
+            completedScheduledCount = scheduled.count { it.isCompleted },
+            totalScheduledCount = scheduled.size,
+            hydrationLogged = hydration.sumOf { it.completedCount },
+            hydrationTarget = hydration.sumOf { it.habit.targetCount.coerceAtLeast(1) },
+            totalSnoozesToday = totalSnoozes,
+        )
+        if (sweep != null) {
+            handleEasterEggReaction(sweep)
+        }
+    }
+
+    LaunchedEffect(currentDate) {
+        val nightReaction = easterEggEngine.onCheckNightOwl(currentDate, LocalTime.now())
+        if (nightReaction != null) {
+            handleEasterEggReaction(nightReaction)
+        } else {
+            val minuteOfDay = LocalTime.now().hour * 60 + LocalTime.now().minute
+            nightOwlGlow = minuteOfDay in 120..270
+            if (!nightOwlGlow) nightOwlTickerLine = null
+        }
+    }
+
+    var snoozeTrackerSeeded by remember { mutableStateOf(false) }
+    val seenSnoozeCountsByHabit = remember(currentDate) { mutableMapOf<Long, Int>() }
+    LaunchedEffect(allSnoozeEvents, currentDate) {
+        val dateKey = currentDate.toString()
+        val todayCounts = allSnoozeEvents
+            .filter { it.dateKey == dateKey }
+            .associate { it.habitId to it.count }
+        if (!snoozeTrackerSeeded) {
+            seenSnoozeCountsByHabit.putAll(todayCounts)
+            snoozeTrackerSeeded = true
+            return@LaunchedEffect
+        }
+        todayCounts.forEach { (habitId, count) ->
+            val prev = seenSnoozeCountsByHabit[habitId] ?: 0
+            seenSnoozeCountsByHabit[habitId] = count
+            if (count > prev && count >= 3) {
+                easterEggEngine.onHabitSnoozed(habitId, count)?.let { handleEasterEggReaction(it) }
+            }
+        }
+    }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val result = InhabitBackupManager.exportToUri(
+                context = appContext,
+                uri = uri,
+                database = container.database,
+                currentPreferences = preferences,
+            )
+            result.onSuccess { summary ->
+                showBackupRestoreSheet = false
+                soundEngine.playHabitComplete()
+                pushSnackbar(
+                    InhabitSnackbarData(
+                        message = "Backup saved (${summary.habitCount} habits, ${summary.logDayCount} log days)",
+                        icon = Icons.Rounded.Save,
+                    ),
+                )
+            }.onFailure { err ->
+                pushSnackbar(
+                    InhabitSnackbarData(
+                        message = err.message ?: "Could not save backup file.",
+                        icon = Icons.Rounded.Save,
+                    ),
+                )
+            }
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            when (val parsed = InhabitBackupManager.readAndValidateFromUri(appContext, uri)) {
+                is BackupParseResult.Success -> {
+                    showBackupRestoreSheet = false
+                    pendingRestorePayload = parsed.payload
+                    pendingRestoreSummary = parsed.summary
+                }
+                is BackupParseResult.Error -> {
+                    soundEngine.playUndoOrDelete()
+                    pushSnackbar(
+                        InhabitSnackbarData(
+                            message = parsed.message,
+                            icon = Icons.Rounded.Save,
+                        ),
+                    )
+                }
+            }
+        }
+    }
 
     suspend fun evaluateRewardsAfterCompletion(
         habit: HabitEntity,
@@ -567,10 +795,10 @@ private fun InhabitRootApp(
         if (linkedId != null && linkedId > 0L) {
             val matched = allHabits.firstOrNull { it.id == linkedId }
             if (matched != null) {
-                snackbarData = InhabitSnackbarData(
+                pushSnackbar(InhabitSnackbarData(
                     message = "Complete ${matched.title} to unlock shielded apps",
                     icon = Icons.Rounded.Check,
-                )
+                ))
             }
         }
         if (openUpdate) {
@@ -686,20 +914,20 @@ private fun InhabitRootApp(
             is UpdateUiState.UpToDate -> {
                 if (awaitingManualUpdateFeedback) {
                     awaitingManualUpdateFeedback = false
-                    snackbarData = InhabitSnackbarData(
+                    pushSnackbar(InhabitSnackbarData(
                         message = "Inhabit v${BuildConfig.VERSION_NAME} is up to date",
                         icon = Icons.Rounded.Check,
-                    )
+                    ))
                 }
             }
 
             is UpdateUiState.Error -> {
                 if (awaitingManualUpdateFeedback && !showUpdateSheet) {
                     awaitingManualUpdateFeedback = false
-                    snackbarData = InhabitSnackbarData(
+                    pushSnackbar(InhabitSnackbarData(
                         message = state.message,
                         icon = Icons.Rounded.NotificationsActive,
-                    )
+                    ))
                 }
             }
 
@@ -713,7 +941,9 @@ private fun InhabitRootApp(
         showStorySheet ||
         showUpdateSheet ||
         showWhatsNewSheet ||
-        showFeatureGuideSheet
+        showFeatureGuideSheet ||
+        showBackupRestoreSheet ||
+        pendingRestoreSummary != null
 
     val reportAnchorDate = remember(reportAnchorDateKey, currentDate) {
         runCatching { LocalDate.parse(reportAnchorDateKey) }.getOrDefault(currentDate)
@@ -812,9 +1042,11 @@ private fun InhabitRootApp(
                     hapticsEngine = hapticsEngine,
                     onSelectTheme = { mode ->
                         scope.launch { prefsRepo.setThemeMode(mode) }
+                        easterEggEngine.onThemeOrGlassChanged(mode == ThemeMode.OLED)?.let { handleEasterEggReaction(it) }
                     },
                     onCycleGlassStyle = {
                         scope.launch { prefsRepo.cycleGlassStyle() }
+                        easterEggEngine.onThemeOrGlassChanged(preferences.themeMode == ThemeMode.OLED)?.let { handleEasterEggReaction(it) }
                     },
                     onSkipOnboarding = {
                         selectedTab = InhabitTab.TODAY
@@ -895,10 +1127,10 @@ private fun InhabitRootApp(
                                                 enabled = false,
                                                 policy = preferences.resolvedManualPausePolicy(),
                                             )
-                                            snackbarData = InhabitSnackbarData(
+                                            pushSnackbar(InhabitSnackbarData(
                                                 message = "Reminders resumed",
                                                 icon = Icons.Rounded.NotificationsActive,
-                                            )
+                                            ))
                                         }
                                     },
                                     onOpenRewards = { showRewardsSheet = true },
@@ -907,9 +1139,32 @@ private fun InhabitRootApp(
                                         storyDemoMode = false
                                         showReportsScreen = true
                                     },
+                                    presencePosture = presencePosture,
+                                    presenceWobbleNonce = presenceWobbleNonce,
+                                    presencePokeNonce = presencePokeNonce,
+                                    presenceStubbornNonce = presenceStubbornNonce,
+                                    presenceOrbitNonce = presenceOrbitNonce,
+                                    presenceQuietPulseNonce = presenceQuietPulseNonce,
+                                    presenceRippleNonce = presenceRippleNonce,
+                                    nightOwlGlow = nightOwlGlow,
+                                    nightOwlTickerLine = nightOwlTickerLine,
+                                    shakeHabitId = shakeHabitId,
+                                    shakeNonce = shakeNonce,
+                                    hydrationSurgeNonce = hydrationSurgeNonce,
+                                    onPokePresence = { posture ->
+                                        presencePokeNonce++
+                                        val reaction = easterEggEngine.onPresencePoked(posture)
+                                        if (reaction != null) {
+                                            handleEasterEggReaction(reaction)
+                                        } else {
+                                            soundEngine.playSoftTap()
+                                        }
+                                    },
                                     listState = todayListState,
                                     onCycleTheme = {
+                                        val nextMode = ThemeMode.entries[(preferences.themeMode.ordinal + 1) % ThemeMode.entries.size]
                                         scope.launch { prefsRepo.cycleThemeMode() }
+                                        easterEggEngine.onThemeOrGlassChanged(nextMode == ThemeMode.OLED)?.let { handleEasterEggReaction(it) }
                                     },
                                     onIncrementIntervalHabit = { habit ->
                                         scope.launch {
@@ -952,12 +1207,40 @@ private fun InhabitRootApp(
                                                 newCompletedCount = newCount,
                                                 actionCompleted = reachedGoal,
                                             )
-                                            if (poppedEgg != null) {
+                                            val undoHydrationAction: () -> Unit = {
+                                                scope.launch {
+                                                    val revertedDone = prevCount >= target
+                                                    inhabitRepo.setHabitLogState(
+                                                        habitId = habit.id,
+                                                        completedCount = prevCount,
+                                                        isCompleted = revertedDone,
+                                                        date = currentDate,
+                                                    )
+                                                    if (reachedGoal && !revertedDone) {
+                                                        HabitLinkTriggerEngine.cancelAndRestoreOnParentUndo(
+                                                            parentHabit = habit,
+                                                            today = currentDate,
+                                                            inhabitRepository = inhabitRepo,
+                                                            habitAlarmScheduler = alarmScheduler,
+                                                        )
+                                                    }
+                                                    alarmScheduler.scheduleHabit(habit)
+                                                    HydrationGlanceWidget.refreshAll(appContext)
+                                                    soundEngine.playUndoOrDelete()
+                                                }
+                                            }
+                                            val floodReaction = easterEggEngine.onHydrationLogged(
+                                                todayCount = newCount,
+                                                dailyTarget = target,
+                                            )
+                                            if (floodReaction != null) {
+                                                handleEasterEggReaction(floodReaction, undoHydrationAction)
+                                            } else if (poppedEgg != null) {
                                                 soundEngine.playHabitComplete()
-                                                snackbarData = InhabitSnackbarData(
+                                                pushSnackbar(InhabitSnackbarData(
                                                     message = "${poppedEgg.snackbarTitle} — ${poppedEgg.wittyMessage}",
                                                     icon = Icons.Rounded.EmojiEvents,
-                                                )
+                                                ))
                                             } else {
                                                 val unitMl = preferences.hydrationUnitMl
                                                 val isWater = habit.resolvedIconKey() == HabitIconKey.WATER
@@ -966,34 +1249,18 @@ private fun InhabitRootApp(
                                                 } else {
                                                     "${habit.title}: $newCount/${habit.targetCount}"
                                                 }
-                                                snackbarData = InhabitSnackbarData(
+                                                pushSnackbar(InhabitSnackbarData(
                                                     message = msg,
                                                     actionLabel = "Undo",
                                                     icon = Icons.Rounded.WaterDrop,
-                                                    onAction = {
-                                                        scope.launch {
-                                                            val revertedDone = prevCount >= target
-                                                            inhabitRepo.setHabitLogState(
-                                                                habitId = habit.id,
-                                                                completedCount = prevCount,
-                                                                isCompleted = revertedDone,
-                                                                date = currentDate,
-                                                            )
-                                                            if (reachedGoal && !revertedDone) {
-                                                                HabitLinkTriggerEngine.cancelAndRestoreOnParentUndo(
-                                                                    parentHabit = habit,
-                                                                    today = currentDate,
-                                                                    inhabitRepository = inhabitRepo,
-                                                                    habitAlarmScheduler = alarmScheduler,
-                                                                )
-                                                            }
-                                                            alarmScheduler.scheduleHabit(habit)
-                                                            HydrationGlanceWidget.refreshAll(appContext)
-                                                            soundEngine.playUndoOrDelete()
-                                                        }
-                                                    },
-                                                )
+                                                    onAction = undoHydrationAction,
+                                                ))
                                             }
+                                            evaluateCleanSweepAfterChange(
+                                                updatedHabitId = habit.id,
+                                                updatedCount = newCount,
+                                                updatedCompleted = reachedGoal,
+                                            )
                                         }
                                     },
                                     onDecrementIntervalHabit = { habit ->
@@ -1018,7 +1285,7 @@ private fun InhabitRootApp(
                                                 } else {
                                                     "${habit.title}: $newCount/${habit.targetCount}"
                                                 }
-                                                snackbarData = InhabitSnackbarData(
+                                                pushSnackbar(InhabitSnackbarData(
                                                     message = msg,
                                                     actionLabel = "Undo",
                                                     icon = Icons.Rounded.WaterDrop,
@@ -1035,7 +1302,7 @@ private fun InhabitRootApp(
                                                             soundEngine.playHydrationDroplet()
                                                         }
                                                     },
-                                                )
+                                                ))
                                             }
                                         }
                                     },
@@ -1061,7 +1328,7 @@ private fun InhabitRootApp(
                                                 )
                                                 alarmScheduler.scheduleHabit(habit)
                                                 HydrationGlanceWidget.refreshAll(appContext)
-                                                snackbarData = InhabitSnackbarData(
+                                                pushSnackbar(InhabitSnackbarData(
                                                     message = "Reset ${habit.title}",
                                                     actionLabel = "Undo",
                                                     icon = Icons.Rounded.Refresh,
@@ -1078,7 +1345,7 @@ private fun InhabitRootApp(
                                                             soundEngine.playSoftTap()
                                                         }
                                                     },
-                                                )
+                                                ))
                                             }
                                         }
                                     },
@@ -1103,6 +1370,13 @@ private fun InhabitRootApp(
                                             if (highlightedHabitId == habitWithLog.habit.id) {
                                                 highlightedHabitId = null
                                             }
+                                            val indecisiveReaction = easterEggEngine.onHabitToggled(habitWithLog.habit.id)
+                                            if (indecisiveReaction != null) {
+                                                handleEasterEggReaction(indecisiveReaction)
+                                            }
+                                            easterEggEngine.onCheckNightOwl(currentDate, LocalTime.now())?.let {
+                                                handleEasterEggReaction(it)
+                                            }
                                             if (nowCompleted) {
                                                 val poppedEgg = runCatching {
                                                     evaluateRewardsAfterCompletion(
@@ -1113,15 +1387,15 @@ private fun InhabitRootApp(
                                                 }.getOrNull()
                                                 if (poppedEgg != null) {
                                                     soundEngine.playHabitComplete()
-                                                    snackbarData = InhabitSnackbarData(
+                                                    pushSnackbar(InhabitSnackbarData(
                                                         message = TodayCompletionController.completionSnackbarMessage(
                                                             habitTitle = habitWithLog.habit.title,
                                                             easterEggBanner = "${poppedEgg.snackbarTitle} — ${poppedEgg.wittyMessage}",
                                                         ),
                                                         icon = Icons.Rounded.EmojiEvents,
-                                                    )
-                                                } else {
-                                                    snackbarData = InhabitSnackbarData(
+                                                    ))
+                                                } else if (indecisiveReaction == null) {
+                                                    pushSnackbar(InhabitSnackbarData(
                                                         message = TodayCompletionController.completionSnackbarMessage(
                                                             habitTitle = habitWithLog.habit.title,
                                                         ),
@@ -1139,8 +1413,13 @@ private fun InhabitRootApp(
                                                                 soundEngine.playUndoOrDelete()
                                                             }
                                                         },
-                                                    )
+                                                    ))
                                                 }
+                                                evaluateCleanSweepAfterChange(
+                                                    updatedHabitId = habitWithLog.habit.id,
+                                                    updatedCount = habitWithLog.habit.targetCount.coerceAtLeast(1),
+                                                    updatedCompleted = true,
+                                                )
                                             }
                                         }
                                     },
@@ -1155,7 +1434,7 @@ private fun InhabitRootApp(
                                             HydrationGlanceWidget.refreshAll(appContext)
                                         }
                                     },
-                                    onShowSnackbar = { snackbar -> snackbarData = snackbar },
+                                    onShowSnackbar = { snackbar -> pushSnackbar(snackbar) },
                                 )
 
                                 InhabitTab.ROUTINES -> RoutinesScreen(
@@ -1198,7 +1477,7 @@ private fun InhabitRootApp(
                                             inhabitRepo.deleteHabit(habit.id)
                                             alarmScheduler.cancelHabit(habit.id)
                                             AlarmNotificationHelper.cancelNotification(appContext, habit.id)
-                                            snackbarData = InhabitSnackbarData(
+                                            pushSnackbar(InhabitSnackbarData(
                                                 message = "Removed ${habit.title}",
                                                 actionLabel = "Undo",
                                                 icon = Icons.Rounded.DeleteOutline,
@@ -1209,7 +1488,12 @@ private fun InhabitRootApp(
                                                         soundEngine.playSoftTap()
                                                     }
                                                 },
-                                            )
+                                            ))
+                                        }
+                                    },
+                                    onReorderHabits = { orderedIds ->
+                                        scope.launch {
+                                            inhabitRepo.persistHabitOrder(orderedIds)
                                         }
                                     },
                                     onSeedStarterRoutine = {
@@ -1219,7 +1503,7 @@ private fun InhabitRootApp(
                                             HydrationGlanceWidget.refreshAll(appContext)
                                         }
                                     },
-                                    onShowSnackbar = { snackbar -> snackbarData = snackbar },
+                                    onShowSnackbar = { snackbar -> pushSnackbar(snackbar) },
                                 )
 
                                 InhabitTab.SHIELDS -> ShieldsScreen(
@@ -1244,17 +1528,17 @@ private fun InhabitRootApp(
                                         scope.launch {
                                             inhabitRepo.saveShield(rule)
                                             shieldController.reconcile()
-                                            snackbarData = InhabitSnackbarData(
+                                            pushSnackbar(InhabitSnackbarData(
                                                 message = "Saved ${rule.title}",
                                                 icon = Icons.Rounded.Check,
-                                            )
+                                            ))
                                         }
                                     },
                                     onDeleteRule = { rule ->
                                         scope.launch {
                                             inhabitRepo.deleteShield(rule.id)
                                             shieldController.reconcile()
-                                            snackbarData = InhabitSnackbarData(
+                                            pushSnackbar(InhabitSnackbarData(
                                                 message = "Removed ${rule.title}",
                                                 actionLabel = "Undo",
                                                 icon = Icons.Rounded.DeleteOutline,
@@ -1265,7 +1549,7 @@ private fun InhabitRootApp(
                                                         soundEngine.playSoftTap()
                                                     }
                                                 },
-                                            )
+                                            ))
                                         }
                                     },
                                     onSeedStarterShields = {
@@ -1313,7 +1597,7 @@ private fun InhabitRootApp(
                                             ),
                                         )
                                     },
-                                    onShowSnackbar = { snackbar -> snackbarData = snackbar },
+                                    onShowSnackbar = { snackbar -> pushSnackbar(snackbar) },
                                 )
 
                                 InhabitTab.SETTINGS -> SettingsScreen(
@@ -1335,25 +1619,29 @@ private fun InhabitRootApp(
                                     },
                                     onOpenWhatsNew = { showWhatsNewSheet = true },
                                     onOpenFeatureGuide = { showFeatureGuideSheet = true },
+                                    onOpenBackupRestore = { showBackupRestoreSheet = true },
                                     onUnlockDeveloperLab = {
                                         scope.launch { prefsRepo.setDeveloperLabUnlocked(true) }
                                     },
                                     onHideDeveloperLab = {
                                         scope.launch {
                                             prefsRepo.setDeveloperLabUnlocked(false)
-                                            snackbarData = InhabitSnackbarData(
+                                            pushSnackbar(InhabitSnackbarData(
                                                 message = "Developer Lab hidden",
                                                 icon = Icons.Rounded.Lock,
-                                            )
+                                            ))
                                         }
                                     },
                                     listState = settingsListState,
                                     onSheetVisibilityChanged = { isChildSheetOpen = it },
                                     onCycleTheme = {
+                                        val nextMode = ThemeMode.entries[(preferences.themeMode.ordinal + 1) % ThemeMode.entries.size]
                                         scope.launch { prefsRepo.cycleThemeMode() }
+                                        easterEggEngine.onThemeOrGlassChanged(nextMode == ThemeMode.OLED)?.let { handleEasterEggReaction(it) }
                                     },
                                     onSelectThemeMode = { mode ->
                                         scope.launch { prefsRepo.setThemeMode(mode) }
+                                        easterEggEngine.onThemeOrGlassChanged(mode == ThemeMode.OLED)?.let { handleEasterEggReaction(it) }
                                     },
                                     onSelectAccentPalette = { palette ->
                                         scope.launch { prefsRepo.setAccentPalette(palette) }
@@ -1366,12 +1654,14 @@ private fun InhabitRootApp(
                                     },
                                     onSelectGlassStyle = { style ->
                                         scope.launch { prefsRepo.setGlassStyle(style) }
+                                        easterEggEngine.onThemeOrGlassChanged(preferences.themeMode == ThemeMode.OLED)?.let { handleEasterEggReaction(it) }
                                     },
                                     onChangeLiquidGlassMicroBlurDp = { blurDp ->
                                         scope.launch { prefsRepo.setLiquidGlassMicroBlurDp(blurDp) }
                                     },
                                     onCycleGlassStyle = {
                                         scope.launch { prefsRepo.cycleGlassStyle() }
+                                        easterEggEngine.onThemeOrGlassChanged(preferences.themeMode == ThemeMode.OLED)?.let { handleEasterEggReaction(it) }
                                     },
                                     onSelectDockStyle = { style ->
                                         scope.launch { prefsRepo.setDockStyle(style) }
@@ -1416,14 +1706,14 @@ private fun InhabitRootApp(
                                                 untilEpochMs = 0L,
                                                 policy = policy,
                                             )
-                                            snackbarData = InhabitSnackbarData(
+                                            pushSnackbar(InhabitSnackbarData(
                                                 message = if (nextEnabled) {
                                                     "Reminders paused (${policy.label})"
                                                 } else {
                                                     "Reminders resumed"
                                                 },
                                                 icon = Icons.Rounded.NotificationsActive,
-                                            )
+                                            ))
                                         }
                                     },
                                     onApplyManualPause = { untilMs, policy ->
@@ -1439,10 +1729,10 @@ private fun InhabitRootApp(
                                             } else {
                                                 "until turned off"
                                             }
-                                            snackbarData = InhabitSnackbarData(
+                                            pushSnackbar(InhabitSnackbarData(
                                                 message = "Paused $untilDesc (${policy.label})",
                                                 icon = Icons.Rounded.NotificationsActive,
-                                            )
+                                            ))
                                         }
                                     },
                                     onResumeManualPauseNow = {
@@ -1452,10 +1742,10 @@ private fun InhabitRootApp(
                                                 enabled = false,
                                                 policy = preferences.resolvedManualPausePolicy(),
                                             )
-                                            snackbarData = InhabitSnackbarData(
+                                            pushSnackbar(InhabitSnackbarData(
                                                 message = "Reminders resumed",
                                                 icon = Icons.Rounded.NotificationsActive,
-                                            )
+                                            ))
                                         }
                                     },
                                     onToggleQuietWindow = { windowId, enabled ->
@@ -1471,10 +1761,10 @@ private fun InhabitRootApp(
                                         scope.launch {
                                             inhabitRepo.saveQuietWindow(window)
                                             QuietWindowEndReceiver.reconcileEndBoundarySchedule(appContext)
-                                            snackbarData = InhabitSnackbarData(
+                                            pushSnackbar(InhabitSnackbarData(
                                                 message = "Saved ${window.name} schedule",
                                                 icon = Icons.Rounded.Check,
-                                            )
+                                            ))
                                         }
                                     },
                                     onDeleteQuietWindow = { windowId ->
@@ -1484,10 +1774,15 @@ private fun InhabitRootApp(
                                             if (!nextState.isActive && inhabitRepo.getFrozenReminderCount() > 0) {
                                                 FrozenReminderResumer.resumeQueuedReminders(appContext)
                                             }
-                                            snackbarData = InhabitSnackbarData(
+                                            pushSnackbar(InhabitSnackbarData(
                                                 message = "Removed schedule",
                                                 icon = Icons.Rounded.DeleteOutline,
-                                            )
+                                            ))
+                                        }
+                                    },
+                                    onReorderQuietWindows = { orderedIds ->
+                                        scope.launch {
+                                            inhabitRepo.persistQuietWindowOrder(orderedIds)
                                         }
                                     },
                                     onSelectPerformanceMode = { mode ->
@@ -1522,14 +1817,14 @@ private fun InhabitRootApp(
                                     },
                                     onTriggerUpdateNotification = {
                                         val posted = updateManager.triggerTestUpdateNotification()
-                                        snackbarData = InhabitSnackbarData(
+                                        pushSnackbar(InhabitSnackbarData(
                                             message = if (posted) {
                                                 "Update notification posted — tap it to open the update sheet"
                                             } else {
                                                 "Allow Notifications to test update alerts"
                                             },
                                             icon = Icons.Rounded.NotificationsActive,
-                                        )
+                                        ))
                                     },
                                     developerLabActions = DeveloperLabActions(
                                         onTriggerLockdownNow = {
@@ -1545,10 +1840,10 @@ private fun InhabitRootApp(
                                                         strictness = StrictnessTier.LOCKDOWN,
                                                         isTestTrigger = true,
                                                     )
-                                                    snackbarData = InhabitSnackbarData(
+                                                    pushSnackbar(InhabitSnackbarData(
                                                         message = "Lockdown frozen while muted ($count queued) — switch to Ringing or enable Force Bypass Freeze",
                                                         icon = Icons.Rounded.Lock,
-                                                    )
+                                                    ))
                                                 } else {
                                                     val started = runCatching {
                                                         ContextCompat.startForegroundService(
@@ -1592,14 +1887,14 @@ private fun InhabitRootApp(
                                                 val willFreeze = preferences.respectRingerMode &&
                                                     FrozenReminderResumer.isDeviceSilenced(appContext) &&
                                                     !preferences.forceBypassFreeze
-                                                snackbarData = InhabitSnackbarData(
+                                                pushSnackbar(InhabitSnackbarData(
                                                     message = if (willFreeze) {
                                                         "Lockdown fires in 3s and will freeze (phone muted)"
                                                     } else {
                                                         "Lockdown triggers in 3s — try switching apps"
                                                     },
                                                     icon = Icons.Rounded.Timer,
-                                                )
+                                                ))
                                             }
                                         },
                                         onTriggerAlarmNow = {
@@ -1615,10 +1910,10 @@ private fun InhabitRootApp(
                                                         strictness = StrictnessTier.ALARM,
                                                         isTestTrigger = true,
                                                     )
-                                                    snackbarData = InhabitSnackbarData(
+                                                    pushSnackbar(InhabitSnackbarData(
                                                         message = "Alarm frozen while muted ($count queued) — switch to Ringing to auto-resume",
                                                         icon = Icons.Rounded.Alarm,
-                                                    )
+                                                    ))
                                                 } else {
                                                     val started = runCatching {
                                                         ContextCompat.startForegroundService(
@@ -1631,14 +1926,14 @@ private fun InhabitRootApp(
                                                             ),
                                                         )
                                                     }.isSuccess
-                                                    snackbarData = InhabitSnackbarData(
+                                                    pushSnackbar(InhabitSnackbarData(
                                                         message = if (started) {
                                                             "Alarm started — use notification Done or Snooze"
                                                         } else {
                                                             "Grant Notifications & Alarm access to run Alarm test"
                                                         },
                                                         icon = Icons.Rounded.Alarm,
-                                                    )
+                                                    ))
                                                 }
                                             }
                                         },
@@ -1654,14 +1949,14 @@ private fun InhabitRootApp(
                                                 val willFreeze = preferences.respectRingerMode &&
                                                     FrozenReminderResumer.isDeviceSilenced(appContext) &&
                                                     !preferences.forceBypassFreeze
-                                                snackbarData = InhabitSnackbarData(
+                                                pushSnackbar(InhabitSnackbarData(
                                                     message = if (willFreeze) {
                                                         "Alarm fires in 3s and will freeze (phone muted)"
                                                     } else {
                                                         "Alarm scheduled to fire in 3s"
                                                     },
                                                     icon = Icons.Rounded.Timer,
-                                                )
+                                                ))
                                             }
                                         },
                                         onTriggerGentleNow = {
@@ -1677,25 +1972,25 @@ private fun InhabitRootApp(
                                                         strictness = StrictnessTier.GENTLE,
                                                         isTestTrigger = true,
                                                     )
-                                                    snackbarData = InhabitSnackbarData(
+                                                    pushSnackbar(InhabitSnackbarData(
                                                         message = "Gentle reminder frozen while muted ($count queued) — switch to Ringing",
                                                         icon = Icons.Rounded.NotificationsNone,
-                                                    )
+                                                    ))
                                                 } else if (!InhabitPermissions.hasNotificationPermission(appContext)) {
-                                                    snackbarData = InhabitSnackbarData(
+                                                    pushSnackbar(InhabitSnackbarData(
                                                         message = "Grant Notifications permission to post alerts",
                                                         icon = Icons.Rounded.NotificationsNone,
-                                                    )
+                                                    ))
                                                 } else {
                                                     AlarmNotificationHelper.showGentleNotification(
                                                         context = appContext,
                                                         habit = habit,
                                                         isTestTrigger = true,
                                                     )
-                                                snackbarData = InhabitSnackbarData(
+                                                pushSnackbar(InhabitSnackbarData(
                                                     message = "Gentle notification posted for ${habit.title}",
                                                     icon = Icons.Rounded.NotificationsNone,
-                                                )
+                                                ))
                                                 }
                                             }
                                         },
@@ -1705,10 +2000,10 @@ private fun InhabitRootApp(
                                                     habitAlarmScheduler = alarmScheduler,
                                                     delaySeconds = 5,
                                                 )
-                                                snackbarData = InhabitSnackbarData(
+                                                pushSnackbar(InhabitSnackbarData(
                                                     message = "Parent completed (sandbox) — linked test fires in 5s",
                                                     icon = Icons.Rounded.Link,
-                                                )
+                                                ))
                                             }
                                         },
                                         onPreviewShieldBlock = { ruleType ->
@@ -1757,10 +2052,10 @@ private fun InhabitRootApp(
                                         onResetGracePasses = {
                                             scope.launch {
                                                 inhabitRepo.resetAllGracePasses()
-                                                snackbarData = InhabitSnackbarData(
+                                                pushSnackbar(InhabitSnackbarData(
                                                     message = "All Shield Grace Passes reset for today",
                                                     icon = Icons.Rounded.RestartAlt,
-                                                )
+                                                ))
                                             }
                                         },
                                         onRestartShieldMonitor = {
@@ -1770,14 +2065,14 @@ private fun InhabitRootApp(
                                                 shieldController.reconcile()
                                                 val hasUsage = InhabitPermissions.hasUsageAccessPermission(appContext)
                                                 val activeCount = shields.count { it.isActive }
-                                                snackbarData = InhabitSnackbarData(
+                                                pushSnackbar(InhabitSnackbarData(
                                                     message = when {
                                                         !hasUsage -> "Grant Usage Access before starting Shield Monitor"
                                                         activeCount == 0 -> "Enable at least 1 Shield rule for active monitoring"
                                                         else -> "Focus Shield Monitor restarted ($activeCount active rules)"
                                                     },
                                                     icon = Icons.Rounded.Shield,
-                                                )
+                                                ))
                                             }
                                         },
                                         onQueueFrozenReminder = {
@@ -1790,27 +2085,27 @@ private fun InhabitRootApp(
                                                     isTestTrigger = true,
                                                 )
                                                 val silenced = FrozenReminderResumer.isDeviceSilenced(appContext)
-                                                snackbarData = InhabitSnackbarData(
+                                                pushSnackbar(InhabitSnackbarData(
                                                     message = if (silenced) {
                                                         "Queued ($count) while muted — switch to Ringing to auto-resume"
                                                     } else {
                                                         "Queued ($count) — flip Silent/Vibrate then Ringing, or tap Force Resume"
                                                     },
                                                     icon = Icons.Rounded.NotificationsActive,
-                                                )
+                                                ))
                                             }
                                         },
                                         onForceResumeFrozenQueue = {
                                             scope.launch {
                                                 val resumedCount = ReminderFreezeWatcherService.forceResumeNow(appContext)
-                                                snackbarData = InhabitSnackbarData(
+                                                pushSnackbar(InhabitSnackbarData(
                                                     message = if (resumedCount > 0) {
                                                         "Resumed $resumedCount frozen reminder(s)"
                                                     } else {
                                                         "Frozen queue is already empty"
                                                     },
                                                     icon = Icons.Rounded.NotificationsActive,
-                                                )
+                                                ))
                                             }
                                         },
                                         onTestDropWindow = {
@@ -1835,10 +2130,10 @@ private fun InhabitRootApp(
                                                     ),
                                                 )
                                                 QuietWindowEndReceiver.scheduleEndBoundary(appContext, endEpochMs)
-                                                snackbarData = InhabitSnackbarData(
+                                                pushSnackbar(InhabitSnackbarData(
                                                     message = "Drop window active until ${QuietWindowEvaluator.formatEpochTime(endEpochMs)} — fire Lockdown (3s) to test",
                                                     icon = Icons.Rounded.Timer,
-                                                )
+                                                ))
                                             }
                                         },
                                         onTestHoldWindow = {
@@ -1863,10 +2158,10 @@ private fun InhabitRootApp(
                                                     ),
                                                 )
                                                 QuietWindowEndReceiver.scheduleEndBoundary(appContext, endEpochMs)
-                                                snackbarData = InhabitSnackbarData(
+                                                pushSnackbar(InhabitSnackbarData(
                                                     message = "Hold window active until ${QuietWindowEvaluator.formatEpochTime(endEpochMs)} — held tests auto-resume then",
                                                     icon = Icons.Rounded.Timer,
-                                                )
+                                                ))
                                             }
                                         },
                                         onClearTestWindows = {
@@ -1876,10 +2171,10 @@ private fun InhabitRootApp(
                                                 if (!nextState.isActive && inhabitRepo.getFrozenReminderCount() > 0) {
                                                     FrozenReminderResumer.resumeQueuedReminders(appContext)
                                                 }
-                                                snackbarData = InhabitSnackbarData(
+                                                pushSnackbar(InhabitSnackbarData(
                                                     message = "Sandbox test windows cleared",
                                                     icon = Icons.Rounded.DeleteOutline,
-                                                )
+                                                ))
                                             }
                                         },
                                         onPopRandomEasterEgg = {
@@ -1896,10 +2191,10 @@ private fun InhabitRootApp(
                                                     dateKey = currentDate.toString(),
                                                     markShieldKeeper = false,
                                                 )
-                                                snackbarData = InhabitSnackbarData(
+                                                pushSnackbar(InhabitSnackbarData(
                                                     message = "${egg.snackbarTitle} — ${egg.wittyMessage}",
                                                     icon = Icons.Rounded.EmojiEvents,
-                                                )
+                                                ))
                                             }
                                         },
                                         onTriggerHydrationDouble = {
@@ -1916,10 +2211,10 @@ private fun InhabitRootApp(
                                                     markShieldKeeper = false,
                                                 )
                                                 val egg = EasterEggId.HYDRATION_200
-                                                snackbarData = InhabitSnackbarData(
+                                                pushSnackbar(InhabitSnackbarData(
                                                     message = "${egg.snackbarTitle} — ${egg.wittyMessage}",
                                                     icon = Icons.Rounded.WaterDrop,
-                                                )
+                                                ))
                                             }
                                         },
                                         onSimulateSevenDayStreak = {
@@ -1942,10 +2237,10 @@ private fun InhabitRootApp(
                                                     dateKey = currentDate.toString(),
                                                     markShieldKeeper = false,
                                                 )
-                                                snackbarData = InhabitSnackbarData(
+                                                pushSnackbar(InhabitSnackbarData(
                                                     message = "Simulated 7-day streak on ${target.title}",
                                                     icon = Icons.Rounded.LocalFireDepartment,
-                                                )
+                                                ))
                                             }
                                         },
                                         onResetTodayLogs = {
@@ -1953,10 +2248,10 @@ private fun InhabitRootApp(
                                                 inhabitRepo.resetLogsForDate(currentDate)
                                                 alarmScheduler.rescheduleAllActiveHabits()
                                                 HydrationGlanceWidget.refreshAll(appContext)
-                                                snackbarData = InhabitSnackbarData(
+                                                pushSnackbar(InhabitSnackbarData(
                                                     message = "Cleared today's habit and hydration logs",
                                                     icon = Icons.Rounded.DeleteOutline,
-                                                )
+                                                ))
                                             }
                                         },
                                         onCheckRealGitHubNow = {
@@ -1975,16 +2270,49 @@ private fun InhabitRootApp(
                                             storyDemoMode = true
                                             showStorySheet = true
                                         },
+                                        onResetEasterEggCooldowns = {
+                                            easterEggEngine.resetCooldowns()
+                                            pushSnackbar(
+                                                InhabitSnackbarData(
+                                                    message = "Easter egg cooldowns reset",
+                                                    icon = Icons.Rounded.RestartAlt,
+                                                ),
+                                            )
+                                        },
+                                        onTestStackingBanners = {
+                                            val base = System.nanoTime()
+                                            pushSnackbar(
+                                                InhabitSnackbarData(
+                                                    id = base + 1L,
+                                                    message = "First banner synced",
+                                                    icon = Icons.Rounded.Check,
+                                                ),
+                                            )
+                                            pushSnackbar(
+                                                InhabitSnackbarData(
+                                                    id = base + 2L,
+                                                    message = "Second reminder queued",
+                                                    icon = Icons.Rounded.NotificationsActive,
+                                                ),
+                                            )
+                                            pushSnackbar(
+                                                InhabitSnackbarData(
+                                                    id = base + 3L,
+                                                    message = "Third banner on top",
+                                                    icon = Icons.Rounded.Layers,
+                                                ),
+                                            )
+                                        },
                                         onTriggerUpdateNotification = {
                                             val posted = updateManager.triggerTestUpdateNotification()
-                                            snackbarData = InhabitSnackbarData(
+                                            pushSnackbar(InhabitSnackbarData(
                                                 message = if (posted) {
                                                     "Update notification posted — tap it to open the update sheet"
                                                 } else {
                                                     "Allow Notifications to test update alerts"
                                                 },
                                                 icon = Icons.Rounded.NotificationsActive,
-                                            )
+                                            ))
                                         },
                                         onToggleSimulateMissingPermissions = { enabled ->
                                             scope.launch {
@@ -1997,30 +2325,30 @@ private fun InhabitRootApp(
                                             }
                                         },
                                         onReplayOnboarding = {
-                                            snackbarData = null
+                                            snackbarStack = emptyList()
                                             scope.launch { prefsRepo.setOnboardingCompleted(false) }
                                         },
                                         onForceSyncWidget = {
                                             scope.launch {
                                                 HydrationGlanceWidget.refreshAll(appContext)
-                                                snackbarData = InhabitSnackbarData(
+                                                pushSnackbar(InhabitSnackbarData(
                                                     message = "Home screen widget refreshed",
                                                     icon = Icons.Rounded.Layers,
-                                                )
+                                                ))
                                             }
                                         },
                                         onRebuildSoundCache = {
                                             scope.launch {
                                                 val loadedCount = soundEngine.rebuildSoundCache()
                                                 soundEngine.playProfileSignaturePreview(preferences.soundProfile)
-                                                snackbarData = InhabitSnackbarData(
-                                                    message = "Rebuilt $loadedCount WAV samples in inhabit_sfx_v4",
+                                                pushSnackbar(InhabitSnackbarData(
+                                                    message = "Rebuilt $loadedCount WAV samples in inhabit_sfx_v5",
                                                     icon = Icons.Rounded.GraphicEq,
-                                                )
+                                                ))
                                             }
                                         },
                                         onFullFreshInstallReset = {
-                                            snackbarData = null
+                                            snackbarStack = emptyList()
                                             scope.launch {
                                                 allHabits.forEach { alarmScheduler.cancelHabit(it.id) }
                                                 runCatching { appContext.stopService(Intent(appContext, InhabitAlarmService::class.java)) }
@@ -2035,7 +2363,7 @@ private fun InhabitRootApp(
                                     onResetPreferences = {
                                         scope.launch { prefsRepo.resetPreferences(keepOnboardingState = true) }
                                     },
-                                    onShowSnackbar = { snackbar -> snackbarData = snackbar },
+                                    onShowSnackbar = { snackbar -> pushSnackbar(snackbar) },
                                 )
                             }
                             }
@@ -2047,7 +2375,7 @@ private fun InhabitRootApp(
                             val isDarkBackdrop = MaterialTheme.colorScheme.background.luminance() < 0.5f
                             val fabInteraction = remember { MutableInteractionSource() }
                             val fabLiftState = animateDpAsState(
-                                targetValue = if (snackbarData != null) 72.dp else 0.dp,
+                                targetValue = if (snackbarStack.isNotEmpty()) 72.dp else 0.dp,
                                 animationSpec = motion.snappyDockSpring(),
                                 label = "fab_snackbar_dodge",
                             )
@@ -2104,9 +2432,9 @@ private fun InhabitRootApp(
                                 .fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            ExpressiveSnackbarHost(
-                                snackbarData = snackbarData,
-                                onDismiss = { snackbarData = null },
+                            ExpressiveSnackbarStackHost(
+                                banners = snackbarStack,
+                                onDismissId = { id -> snackbarStack = snackbarStack.filterNot { it.id == id } },
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                             )
 
@@ -2116,6 +2444,8 @@ private fun InhabitRootApp(
                                 dockScale = preferences.dockScale,
                                 glassStyle = preferences.glassStyle,
                                 soundEngine = soundEngine,
+                                hasUpdateBadge = pendingUpdateRelease != null,
+                                hasActiveShieldBadge = shields.any { it.isActive },
                                 onTabSelected = { tab ->
                                     selectedTab = tab
                                 },
@@ -2155,6 +2485,14 @@ private fun InhabitRootApp(
                                     storyDemoMode = false
                                     showStorySheet = true
                                 },
+                                onStoryUnavailableHint = {
+                                    pushSnackbar(
+                                        InhabitSnackbarData(
+                                            message = "Log at least one habit to generate a poster",
+                                            icon = Icons.Rounded.BarChart,
+                                        ),
+                                    )
+                                },
                             )
                         }
                     }
@@ -2186,10 +2524,10 @@ private fun InhabitRootApp(
                     HydrationGlanceWidget.refreshAll(appContext)
                     showHabitSheet = false
                     editingHabit = null
-                    snackbarData = InhabitSnackbarData(
+                    pushSnackbar(InhabitSnackbarData(
                         message = "Saved ${habit.title}",
                         icon = Icons.Rounded.Check,
-                    )
+                    ))
                 }
             },
             onDelete = { habit ->
@@ -2205,7 +2543,7 @@ private fun InhabitRootApp(
                     HydrationGlanceWidget.refreshAll(appContext)
                     showHabitSheet = false
                     editingHabit = null
-                    snackbarData = InhabitSnackbarData(
+                    pushSnackbar(InhabitSnackbarData(
                         message = "Removed ${habit.title}",
                         actionLabel = "Undo",
                         icon = Icons.Rounded.DeleteOutline,
@@ -2217,7 +2555,7 @@ private fun InhabitRootApp(
                                 soundEngine.playSoftTap()
                             }
                         },
-                    )
+                    ))
                 }
             },
             onTestReminder = { draftHabit ->
@@ -2235,10 +2573,10 @@ private fun InhabitRootApp(
                     showHabitSheet = false
                     editingHabit = null
                     val tierLabel = persisted.resolvedStrictness().label
-                    snackbarData = InhabitSnackbarData(
+                    pushSnackbar(InhabitSnackbarData(
                         message = "Triggering $tierLabel in 5 seconds — lock your phone or switch apps to test",
                         icon = Icons.Rounded.NotificationsActive,
-                    )
+                    ))
                 }
             },
             onDismiss = {
@@ -2266,7 +2604,7 @@ private fun InhabitRootApp(
             } else {
                 null
             },
-            onShowSnackbar = { snackbar -> snackbarData = snackbar },
+            onShowSnackbar = { snackbar -> pushSnackbar(snackbar) },
             onDismiss = { showStorySheet = false },
         )
     }
@@ -2285,18 +2623,18 @@ private fun InhabitRootApp(
             },
             onSimulatedInstallComplete = {
                 showUpdateSheet = false
-                snackbarData = InhabitSnackbarData(
+                pushSnackbar(InhabitSnackbarData(
                     message = "Simulated update flow completed cleanly",
                     icon = Icons.Rounded.Check,
-                )
+                ))
             },
             onSkipVersion = { version ->
                 updateManager.skipVersion(version)
                 showUpdateSheet = false
-                snackbarData = InhabitSnackbarData(
+                pushSnackbar(InhabitSnackbarData(
                     message = "Skipped v$version",
                     icon = Icons.Rounded.Check,
-                )
+                ))
             },
             onDismiss = { showUpdateSheet = false },
         )
@@ -2326,16 +2664,80 @@ private fun InhabitRootApp(
     if (showFeatureGuideSheet) {
         FeatureGuideSheet(
             soundEngine = soundEngine,
+            discoveredCuriosities = preferences.discoveredCuriosities,
             onNavigateTarget = { target ->
                 showFeatureGuideSheet = false
                 navigateToHighlightTarget(target)
             },
             onReplayOnboarding = {
                 showFeatureGuideSheet = false
-                snackbarData = null
+                snackbarStack = emptyList()
                 scope.launch { prefsRepo.setOnboardingCompleted(false) }
             },
             onDismiss = { showFeatureGuideSheet = false },
+        )
+    }
+
+    if (showBackupRestoreSheet) {
+        val logDayCount = remember(allLogs) { allLogs.map { it.dateKey }.toSet().size }
+        BackupRestoreSheet(
+            habitCount = allHabits.size,
+            logDayCount = logDayCount,
+            quietWindowCount = quietWindows.size,
+            shieldCount = shields.size,
+            soundEngine = soundEngine,
+            onExportClick = {
+                exportBackupLauncher.launch(InhabitBackupManager.defaultBackupFileName(currentDate))
+            },
+            onImportClick = {
+                importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+            },
+            onDismiss = { showBackupRestoreSheet = false },
+        )
+    }
+
+    val restoreSummary = pendingRestoreSummary
+    val restorePayload = pendingRestorePayload
+    if (restoreSummary != null && restorePayload != null) {
+        RestoreConfirmDialog(
+            summary = restoreSummary,
+            soundEngine = soundEngine,
+            onConfirmRestore = {
+                pendingRestoreSummary = null
+                pendingRestorePayload = null
+                scope.launch {
+                    runCatching {
+                        InhabitBackupManager.restoreAtomically(
+                            database = container.database,
+                            payload = restorePayload,
+                            prefsRepo = prefsRepo,
+                        )
+                        HabitAlarmScheduler.reconcileAllAlarms(appContext)
+                        QuietWindowEndReceiver.reconcileEndBoundarySchedule(appContext)
+                        shieldController.reconcile()
+                        HydrationGlanceWidget.refreshAll(appContext)
+                    }.onSuccess {
+                        pushSnackbar(
+                            InhabitSnackbarData(
+                                message = "Backup restored (${restoreSummary.habitCount} habits)",
+                                icon = Icons.Rounded.Check,
+                            ),
+                        )
+                    }.onFailure { err ->
+                        soundEngine.playUndoOrDelete()
+                        pushSnackbar(
+                            InhabitSnackbarData(
+                                message = err.message ?: "Restore failed; existing data kept.",
+                                icon = Icons.Rounded.Save,
+                            ),
+                        )
+                    }
+                }
+            },
+            onDismiss = {
+                pendingRestoreSummary = null
+                pendingRestorePayload = null
+            },
         )
     }
 }

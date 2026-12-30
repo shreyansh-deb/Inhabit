@@ -58,6 +58,7 @@ import androidx.compose.material.icons.rounded.NotificationsPaused
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.Vibration
@@ -115,6 +116,11 @@ import com.inhabit.app.core.designsystem.components.LiquidBackdropHost
 import com.inhabit.app.core.designsystem.components.SurfaceBentoCard
 import com.inhabit.app.core.designsystem.components.TonalBentoCard
 import com.inhabit.app.core.designsystem.components.tactilePressScale
+import com.inhabit.app.core.designsystem.motion.AmbientHueBadge
+import com.inhabit.app.core.designsystem.motion.AnchoredBadgeBox
+import com.inhabit.app.core.designsystem.motion.MorphPausePlayIcon
+import com.inhabit.app.core.designsystem.motion.MorphSoundMuteIcon
+import com.inhabit.app.core.designsystem.motion.snappyResize
 import com.inhabit.app.core.haptics.HapticsEngine
 import com.inhabit.app.core.permissions.InhabitPermissionSnapshot
 import com.inhabit.app.core.permissions.InhabitPermissions
@@ -163,6 +169,7 @@ fun SettingsScreen(
     onOpenReports: () -> Unit = {},
     onOpenWhatsNew: () -> Unit = {},
     onOpenFeatureGuide: () -> Unit = {},
+    onOpenBackupRestore: () -> Unit = {},
     onUnlockDeveloperLab: () -> Unit = {},
     onHideDeveloperLab: () -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
@@ -199,6 +206,7 @@ fun SettingsScreen(
     onToggleQuietWindow: (Long, Boolean) -> Unit = { _, _ -> },
     onSaveQuietWindow: (QuietWindowEntity) -> Unit = {},
     onDeleteQuietWindow: (Long) -> Unit = {},
+    onReorderQuietWindows: (List<Long>) -> Unit = {},
     developerLabActions: DeveloperLabActions = DeveloperLabActions(),
     onResetPreferences: () -> Unit,
     onShowSnackbar: (InhabitSnackbarData) -> Unit,
@@ -368,6 +376,9 @@ fun SettingsScreen(
                             } else {
                                 Icons.AutoMirrored.Rounded.VolumeOff
                             },
+                            customIcon = { fg ->
+                                MorphSoundMuteIcon(isMuted = !preferences.soundEnabled, tint = fg, size = 19.dp)
+                            },
                             active = preferences.soundEnabled,
                             onClick = {
                                 val next = !preferences.soundEnabled
@@ -381,6 +392,9 @@ fun SettingsScreen(
                             label = "Pause",
                             status = if (preferences.manualPauseEnabled) "On" else "Off",
                             icon = Icons.Rounded.NotificationsPaused,
+                            customIcon = { fg ->
+                                MorphPausePlayIcon(isPaused = !preferences.manualPauseEnabled, tint = fg, size = 19.dp)
+                            },
                             active = preferences.manualPauseEnabled,
                             onClick = {
                                 soundEngine.playToggle(!preferences.manualPauseEnabled)
@@ -396,6 +410,7 @@ fun SettingsScreen(
 
                     AnimatedVisibility(
                         visible = preferences.glassStyle == GlassStyle.LIQUID_GLASS,
+                        modifier = Modifier.snappyResize(),
                         enter = expandVertically(animationSpec = motion.snappyDockSpring()) + fadeIn(tween(150)),
                         exit = shrinkVertically(animationSpec = motion.snappyDockSpring()) + fadeOut(tween(110)),
                     ) {
@@ -880,7 +895,21 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            InhabitBrandMark(size = 40.dp)
+                            AnchoredBadgeBox(
+                                showBadge = readyRelease != null,
+                                restingOffsetX = 2.dp,
+                                restingOffsetY = (-2).dp,
+                                badge = {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primary),
+                                    )
+                                },
+                            ) {
+                                InhabitBrandMark(size = 40.dp)
+                            }
 
                             Column(
                                 modifier = Modifier.weight(1f),
@@ -1048,6 +1077,22 @@ fun SettingsScreen(
                         )
 
                         SettingsActionRow(
+                            title = "Backup & Restore",
+                            subtitle = "Save or restore an offline JSON copy of your routines",
+                            icon = Icons.Rounded.Save,
+                            iconTint = MaterialTheme.colorScheme.primary,
+                            onClick = {
+                                soundEngine.playSoftTap()
+                                onOpenBackupRestore()
+                            },
+                        )
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                            color = colors.nestedPill,
+                        )
+
+                        SettingsActionRow(
                             title = "Reports & Story Share",
                             subtitle = "Daily, weekly, and monthly rhythm reports + 9:16 posters",
                             icon = Icons.Rounded.QueryStats,
@@ -1106,16 +1151,24 @@ fun SettingsScreen(
                         containerColor = colors.card,
                         cornerRadius = 26.dp,
                     ) {
-                        SettingsActionRow(
-                            title = "Developer Lab",
-                            subtitle = "Sandbox triggers, update previews, and diagnostics",
-                            icon = Icons.Rounded.BugReport,
-                            iconTint = MaterialTheme.colorScheme.primary,
-                            onClick = {
-                                soundEngine.playSoftTap()
-                                showDeveloperLabSheet = true
-                            },
-                        )
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            SettingsActionRow(
+                                title = "Developer Lab",
+                                subtitle = "Sandbox triggers, update previews, and diagnostics",
+                                icon = Icons.Rounded.BugReport,
+                                iconTint = MaterialTheme.colorScheme.primary,
+                                onClick = {
+                                    soundEngine.playSoftTap()
+                                    showDeveloperLabSheet = true
+                                },
+                            )
+                            AmbientHueBadge(
+                                text = "Dev",
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 12.dp, end = 48.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -1237,6 +1290,7 @@ fun SettingsScreen(
             onToggleWindow = onToggleQuietWindow,
             onSaveWindow = onSaveQuietWindow,
             onDeleteWindow = onDeleteQuietWindow,
+            onReorderWindows = onReorderQuietWindows,
             onDismiss = { showQuietWindowsSheet = false },
         )
     }
@@ -1713,6 +1767,7 @@ private fun QuickTogglePill(
     active: Boolean,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    customIcon: (@Composable (Color) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalInhabitColors.current
@@ -1754,12 +1809,16 @@ private fun QuickTogglePill(
             verticalArrangement = Arrangement.spacedBy(7.dp),
             horizontalAlignment = Alignment.Start,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = statusFg,
-                modifier = Modifier.size(19.dp),
-            )
+            if (customIcon != null) {
+                customIcon(statusFg)
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = statusFg,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     text = label,

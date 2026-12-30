@@ -351,6 +351,12 @@ class InhabitRepository(
         frozenDao?.deleteByHabitId(habitId)
     }
 
+    suspend fun persistHabitOrder(orderedHabitIds: List<Long>) {
+        orderedHabitIds.forEachIndexed { index, habitId ->
+            dao.updateHabitSortOrder(habitId, index)
+        }
+    }
+
     suspend fun seedStarterRoutineIfEmpty(): Boolean {
         if (dao.getHabitCount() > 0) return false
         dao.insertHabits(
@@ -555,6 +561,13 @@ class InhabitRepository(
 
     suspend fun setQuietWindowEnabled(windowId: Long, enabled: Boolean) {
         quietWindowDao?.setEnabled(windowId, enabled)
+    }
+
+    suspend fun persistQuietWindowOrder(orderedWindowIds: List<Long>) {
+        val targetDao = quietWindowDao ?: return
+        orderedWindowIds.forEachIndexed { index, windowId ->
+            targetDao.updateSortOrder(windowId, index)
+        }
     }
 
     suspend fun deleteQuietWindow(windowId: Long) {

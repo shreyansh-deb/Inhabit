@@ -116,7 +116,9 @@ import com.inhabit.app.core.designsystem.LocalInhabitMotion
 import com.inhabit.app.core.designsystem.ScallopedCookieShape
 import com.inhabit.app.core.designsystem.inhabitTabularMetricStyle
 import com.inhabit.app.core.designsystem.components.InhabitGlassSurface
+import com.inhabit.app.core.designsystem.components.InhabitPresenceMark
 import com.inhabit.app.core.designsystem.components.InhabitSnackbarData
+import com.inhabit.app.core.easteregg.PresencePosture
 import com.inhabit.app.core.designsystem.components.LiquidBackdropHost
 import com.inhabit.app.core.designsystem.components.ScallopedHaloBadge
 import com.inhabit.app.core.designsystem.components.SurfaceBentoCard
@@ -125,6 +127,10 @@ import com.inhabit.app.core.designsystem.components.WavyProgressIndicator
 import com.inhabit.app.core.designsystem.components.inhabitItemPlacement
 import com.inhabit.app.core.designsystem.components.habitIconFor
 import com.inhabit.app.core.designsystem.components.tactilePressScale
+import com.inhabit.app.core.designsystem.motion.AnchoredBadgeBox
+import com.inhabit.app.core.designsystem.motion.SteppedMaskedTicker
+import com.inhabit.app.core.designsystem.motion.SyncedChevronIcon
+import com.inhabit.app.core.designsystem.motion.snappyResize
 import com.inhabit.app.core.designsystem.shape.G2RoundedCornerShape
 import com.inhabit.app.core.rewards.RewardsSummary
 import com.inhabit.app.data.local.TimeOfDayBucket
@@ -162,6 +168,19 @@ fun TodayScreen(
     onResumeManualPause: () -> Unit = {},
     onOpenRewards: () -> Unit = {},
     onOpenReports: () -> Unit = {},
+    presencePosture: PresencePosture = PresencePosture.STEADY,
+    presenceWobbleNonce: Int = 0,
+    presencePokeNonce: Int = 0,
+    presenceStubbornNonce: Int = 0,
+    presenceOrbitNonce: Int = 0,
+    presenceQuietPulseNonce: Int = 0,
+    presenceRippleNonce: Int = 0,
+    nightOwlGlow: Boolean = false,
+    nightOwlTickerLine: String? = null,
+    shakeHabitId: Long? = null,
+    shakeNonce: Int = 0,
+    hydrationSurgeNonce: Int = 0,
+    onPokePresence: (PresencePosture) -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
     onCycleTheme: () -> Unit,
     onIncrementIntervalHabit: (HabitEntity) -> Unit,
@@ -242,38 +261,105 @@ fun TodayScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     val reportsInteraction = remember { MutableInteractionSource() }
-                    Surface(
-                        shape = com.inhabit.app.core.designsystem.shape.G2RoundedCornerShape(14.dp),
-                        color = colors.card,
-                        modifier = Modifier
-                            .tactilePressScale(interactionSource = reportsInteraction)
-                            .clip(com.inhabit.app.core.designsystem.shape.G2RoundedCornerShape(14.dp))
-                            .clickable(
-                                interactionSource = reportsInteraction,
-                                indication = null,
-                            ) {
-                                soundEngine.playSoftTap()
-                                onOpenReports()
-                            },
-                    ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.BarChart,
-                                contentDescription = "Open Reports",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp),
+                            InhabitPresenceMark(
+                                posture = presencePosture,
+                                size = 34.dp,
+                                wobbleNonce = presenceWobbleNonce,
+                                pokeNonce = presencePokeNonce,
+                                stubbornUprightNonce = presenceStubbornNonce,
+                                orbitNonce = presenceOrbitNonce,
+                                quietPulseNonce = presenceQuietPulseNonce,
+                                rippleNonce = presenceRippleNonce,
+                                nightOwlGlow = nightOwlGlow,
+                                onPoke = { onPokePresence(presencePosture) },
                             )
-                            Text(
-                                text = "Reports",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
+                            AnchoredBadgeBox(
+                                showBadge = heldRemindersCount > 0,
+                                badge = {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    ) {
+                                        Text(
+                                            text = heldRemindersCount.coerceAtMost(99).toString(),
+                                            style = inhabitTabularMetricStyle(fontFamily, 9.5f, fontScale, FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                        )
+                                    }
+                                },
+                            ) {
+                                Surface(
+                                    shape = G2RoundedCornerShape(14.dp),
+                                    color = colors.card,
+                                    modifier = Modifier
+                                        .tactilePressScale(interactionSource = reportsInteraction)
+                                        .clip(G2RoundedCornerShape(14.dp))
+                                        .clickable(
+                                            interactionSource = reportsInteraction,
+                                            indication = null,
+                                        ) {
+                                            soundEngine.playSoftTap()
+                                            onOpenReports()
+                                        },
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.BarChart,
+                                            contentDescription = "Open Reports",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Text(
+                                            text = "Reports",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        val liveStatusLines = remember(todayHabits, activeQuietState, heldRemindersCount, parentTitlesById, nightOwlTickerLine) {
+                            buildList {
+                                if (!nightOwlTickerLine.isNullOrBlank()) {
+                                    add(nightOwlTickerLine)
+                                }
+                                val linkedHabit = todayHabits.firstOrNull { it.habit.isLinkedToParent() }?.habit
+                                if (linkedHabit != null) {
+                                    val pTitle = parentTitlesById[linkedHabit.linkedParentHabitId] ?: "routine"
+                                    add("${linkedHabit.title} after $pTitle (+${linkedHabit.linkedDelayMinutes}m)")
+                                }
+                                if (activeQuietState.isActive) {
+                                    add("Quiet active: ${activeQuietState.label}")
+                                }
+                                if (heldRemindersCount > 0) {
+                                    add("$heldRemindersCount reminder(s) held until ringing")
+                                }
+                                val nextDue = todayHabits
+                                    .filter { !it.isCompleted && it.habit.resolvedFrequency() != FrequencyType.INTERVAL }
+                                    .minByOrNull { it.habit.scheduledTimeMinutes }
+                                if (nextDue != null) {
+                                    add("Next: ${nextDue.habit.title} at ${HabitEntity.formatMinutes(nextDue.habit.scheduledTimeMinutes)}")
+                                }
+                            }
+                        }
+                        if (liveStatusLines.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            SteppedMaskedTicker(
+                                messages = liveStatusLines,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                lineHeightDp = 16.dp,
                             )
                         }
-                    }
                 }
             }
 
@@ -301,6 +387,7 @@ fun TodayScreen(
                     parentTitle = item.habit.linkedParentHabitId?.let { parentTitlesById[it] },
                     hydrationUnitMl = hydrationUnitMl,
                     streakDays = rewardsSummary.perHabitStreaks[item.habit.id] ?: 0,
+                    surgeNonce = hydrationSurgeNonce,
                     soundEngine = soundEngine,
                     onLogStep = {
                         if (showHydrationSpotlight) {
@@ -335,9 +422,10 @@ fun TodayScreen(
             if (totalSavedHabitsCount == 0) {
                 item(key = "empty_db_card", contentType = "empty_state") {
                     StarterRoutineCard(
-                        title = "Build your daily rhythm",
-                        description = "Start with Hydration, Evening Dry Fruits, and a Friday Focus Session, or create your own custom routine.",
+                        title = "Start with one anchor habit",
+                        description = "Add a single routine you want to keep, or start with a gentle preset.",
                         showStarterButton = true,
+                        showPresenceMark = true,
                         onSeedStarter = {
                             soundEngine.playHabitComplete()
                             onSeedStarterRoutine()
@@ -414,6 +502,7 @@ fun TodayScreen(
                             soundEngine = soundEngine,
                             streakDays = rewardsSummary.perHabitStreaks[item.habit.id] ?: 0,
                             isHighlighted = item.habit.id == highlightedHabitId,
+                            shakeNonce = if (shakeHabitId == item.habit.id) shakeNonce else 0,
                             onSetCompleted = { completed -> onSetHabitCompleted(item, completed) },
                             modifier = inhabitItemPlacement(motion.animationsEnabled),
                         )
@@ -432,12 +521,7 @@ fun TodayScreen(
                                         soundEngine.playSoftTap()
                                         showCompletedSection = !showCompletedSection
                                     }
-                                    .animateContentSize(
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioNoBouncy,
-                                            stiffness = Spring.StiffnessMediumLow,
-                                        ),
-                                    )
+                                    .snappyResize()
                                     .padding(horizontal = 4.dp, vertical = 4.dp),
                             ),
                             verticalAlignment = Alignment.CenterVertically,
@@ -448,14 +532,10 @@ fun TodayScreen(
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Icon(
-                                imageVector = if (showCompletedSection) {
-                                    Icons.Rounded.KeyboardArrowUp
-                                } else {
-                                    Icons.Rounded.KeyboardArrowDown
-                                },
-                                contentDescription = "Toggle completed",
+                            SyncedChevronIcon(
+                                expanded = showCompletedSection,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                contentDescription = "Toggle completed",
                             )
                         }
                     }
@@ -472,6 +552,7 @@ fun TodayScreen(
                                 soundEngine = soundEngine,
                                 streakDays = rewardsSummary.perHabitStreaks[item.habit.id] ?: 0,
                                 isHighlighted = item.habit.id == highlightedHabitId,
+                                shakeNonce = if (shakeHabitId == item.habit.id) shakeNonce else 0,
                                 onSetCompleted = { completed -> onSetHabitCompleted(item, completed) },
                                 modifier = inhabitItemPlacement(motion.animationsEnabled),
                             )
@@ -577,6 +658,7 @@ private fun MorphingIntervalHeroCard(
     parentTitle: String? = null,
     hydrationUnitMl: Int,
     streakDays: Int = 0,
+    surgeNonce: Int = 0,
     soundEngine: InhabitSoundEngine,
     onLogStep: () -> Unit,
     onDecrementStep: () -> Unit,
@@ -608,6 +690,13 @@ private fun MorphingIntervalHeroCard(
         animationSpec = motion.snappyDockSpring(),
         label = "hydration_btn_morph",
     )
+
+    val waveSurgeAnim = remember { Animatable(1f) }
+    LaunchedEffect(surgeNonce) {
+        if (surgeNonce == 0 || !motion.animationsEnabled) return@LaunchedEffect
+        waveSurgeAnim.animateTo(2.3f, tween(220))
+        waveSurgeAnim.animateTo(1f, tween(680))
+    }
 
     val mainButtonInteraction = remember { MutableInteractionSource() }
     val decInteraction = remember { MutableInteractionSource() }
@@ -821,7 +910,7 @@ private fun MorphingIntervalHeroCard(
                 endDotColor = waveColor,
                 percentageColor = spec.onContainer,
                 strokeWidth = 6.dp,
-                amplitude = 5.dp,
+                amplitude = 5.dp * waveSurgeAnim.value,
                 showPercentage = true,
             )
 
@@ -947,6 +1036,7 @@ private fun TodayHabitCard(
     modifier: Modifier = Modifier,
     streakDays: Int = 0,
     isHighlighted: Boolean = false,
+    shakeNonce: Int = 0,
 ) {
     val colors = LocalInhabitColors.current
     val fontFamily = LocalInhabitFontFamily.current
@@ -974,6 +1064,16 @@ private fun TodayHabitCard(
     val completionBloomState = remember(habit.id) { completionBloom.asState() }
     val popScaleAnim = remember(habit.id) { Animatable(1f) }
     val popScaleState = remember(habit.id) { popScaleAnim.asState() }
+    val shakeAnim = remember(habit.id) { Animatable(0f) }
+
+    LaunchedEffect(shakeNonce) {
+        if (shakeNonce == 0 || !motion.animationsEnabled) return@LaunchedEffect
+        shakeAnim.snapTo(0f)
+        shakeAnim.animateTo(-4f, tween(55))
+        shakeAnim.animateTo(4f, tween(75))
+        shakeAnim.animateTo(-2.5f, tween(65))
+        shakeAnim.animateTo(0f, spring(dampingRatio = 0.50f, stiffness = 460f))
+    }
 
     var tapHintMessage by remember(habit.id) { mutableStateOf<String?>(null) }
     var tapHintNonce by remember(habit.id) { mutableIntStateOf(0) }
@@ -1123,6 +1223,7 @@ private fun TodayHabitCard(
                 val baseS = if (popScaleState.value != 1f) popScaleState.value else scaleState.value
                 scaleX = baseS
                 scaleY = baseS
+                translationX = shakeAnim.value * density
             }
             .pointerInput(habit.id) {
                 val touchSlop = viewConfig.touchSlop
@@ -1569,6 +1670,7 @@ private fun StarterRoutineCard(
     title: String,
     description: String,
     showStarterButton: Boolean,
+    showPresenceMark: Boolean = false,
     onSeedStarter: () -> Unit,
     onCreateHabit: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1585,6 +1687,12 @@ private fun StarterRoutineCard(
             modifier = Modifier.padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            if (showPresenceMark) {
+                InhabitPresenceMark(
+                    posture = PresencePosture.RESTING,
+                    size = 46.dp,
+                )
+            }
             Text(
                 text = title,
                 style = MaterialTheme.typography.headlineSmall,

@@ -97,6 +97,12 @@ class InMemoryInhabitDao : InhabitDao {
         }
     }
 
+    override suspend fun updateHabitSortOrder(habitId: Long, sortOrder: Int) {
+        habitsFlow.value = habitsFlow.value.map { existing ->
+            if (existing.id == habitId) existing.copy(sortOrder = sortOrder) else existing
+        }
+    }
+
     override suspend fun deleteHabitById(habitId: Long) {
         habitsFlow.value = habitsFlow.value.filterNot { it.id == habitId }
         logsFlow.value = logsFlow.value.filterNot { it.habitId == habitId }
@@ -195,6 +201,9 @@ class InMemoryInhabitDao : InhabitDao {
     override fun observeAllSnoozeEvents(): Flow<List<SnoozeEventEntity>> =
         snoozeEventsFlow.map { list -> list.sortedByDescending { it.dateKey } }
 
+    override suspend fun getAllSnoozeEventsOnce(): List<SnoozeEventEntity> =
+        snoozeEventsFlow.value.sortedByDescending { it.dateKey }
+
     override suspend fun getSnoozeEventForHabitDate(habitId: Long, dateKey: String): SnoozeEventEntity? =
         snoozeEventsFlow.value.firstOrNull { it.habitId == habitId && it.dateKey == dateKey }
 
@@ -236,6 +245,9 @@ class InMemoryShieldRuleDao : ShieldRuleDao {
 
     override fun observeAllRules(): Flow<List<ShieldRuleEntity>> =
         rulesFlow.map { list -> list.sortedBy { it.id } }
+
+    override suspend fun getAllRulesOnce(): List<ShieldRuleEntity> =
+        rulesFlow.value.sortedBy { it.id }
 
     override fun observeActiveRules(): Flow<List<ShieldRuleEntity>> =
         rulesFlow.map { list -> list.filter { it.isActive }.sortedBy { it.id } }
@@ -346,13 +358,13 @@ class InMemoryQuietWindowDao : QuietWindowDao {
     private val windowsFlow = MutableStateFlow<List<QuietWindowEntity>>(emptyList())
 
     override fun observeAll(): Flow<List<QuietWindowEntity>> =
-        windowsFlow.map { list -> list.sortedBy { it.id } }
+        windowsFlow.map { list -> list.sortedWith(compareBy<QuietWindowEntity> { it.sortOrder }.thenBy { it.id }) }
 
     override suspend fun getAllOnce(): List<QuietWindowEntity> =
-        windowsFlow.value.sortedBy { it.id }
+        windowsFlow.value.sortedWith(compareBy<QuietWindowEntity> { it.sortOrder }.thenBy { it.id })
 
     override suspend fun getAllEnabled(): List<QuietWindowEntity> =
-        windowsFlow.value.filter { it.isEnabled }.sortedBy { it.id }
+        windowsFlow.value.filter { it.isEnabled }.sortedWith(compareBy<QuietWindowEntity> { it.sortOrder }.thenBy { it.id })
 
     override suspend fun getById(windowId: Long): QuietWindowEntity? =
         windowsFlow.value.firstOrNull { it.id == windowId }
@@ -386,6 +398,12 @@ class InMemoryQuietWindowDao : QuietWindowDao {
     override suspend fun setEnabled(windowId: Long, isEnabled: Boolean) {
         windowsFlow.value = windowsFlow.value.map { existing ->
             if (existing.id == windowId) existing.copy(isEnabled = isEnabled) else existing
+        }
+    }
+
+    override suspend fun updateSortOrder(windowId: Long, sortOrder: Int) {
+        windowsFlow.value = windowsFlow.value.map { existing ->
+            if (existing.id == windowId) existing.copy(sortOrder = sortOrder) else existing
         }
     }
 
