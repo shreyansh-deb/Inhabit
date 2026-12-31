@@ -3,6 +3,7 @@ package com.inhabit.app.data.preferences
 import android.content.Context
 import androidx.compose.runtime.Immutable
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -22,6 +23,7 @@ import java.io.IOException
 
 private val Context.inhabitDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "inhabit_prefs",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
 
 enum class ThemeMode(val displayName: String, val shortLabel: String) {

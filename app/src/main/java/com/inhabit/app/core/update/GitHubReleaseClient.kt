@@ -115,10 +115,12 @@ class GitHubReleaseClient(
                     }
                 }
                 if (chosenApkUrl == null && fallbackIdx >= 0) {
-                    val item = assets.getJSONObject(fallbackIdx)
-                    chosenApkName = item.optString("name").trim()
-                    chosenApkUrl = item.optString("browser_download_url").trim()
-                    chosenApkSize = item.optLong("size", 0L).coerceAtLeast(0L)
+                    val item = assets.optJSONObject(fallbackIdx)
+                    if (item != null) {
+                        chosenApkName = item.optString("name").trim()
+                        chosenApkUrl = item.optString("browser_download_url").trim()
+                        chosenApkSize = item.optLong("size", 0L).coerceAtLeast(0L)
+                    }
                 }
             }
 

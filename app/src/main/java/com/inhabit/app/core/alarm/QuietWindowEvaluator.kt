@@ -151,7 +151,8 @@ object QuietWindowEvaluator {
 
         val primarySource = activeSources.firstOrNull { !it.isManual && it.policy == effectivePolicy }
             ?: activeSources.firstOrNull { !it.isManual }
-            ?: activeSources.first()
+            ?: activeSources.firstOrNull()
+            ?: return ActiveQuietState(isActive = false, isManualExpired = isManualExpired)
 
         return ActiveQuietState(
             isActive = true,

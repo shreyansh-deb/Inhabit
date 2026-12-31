@@ -44,26 +44,28 @@ class OnboardingViewModel(
 
     init {
         viewModelScope.launch {
-            val prefs = preferencesRepository.userPreferencesFlow.first()
-            val allHabits = inhabitRepository.observeAllHabits().first()
-            val existingHydration = allHabits.firstOrNull {
-                it.resolvedFrequency() == FrequencyType.INTERVAL &&
-                    (it.resolvedIconKey() == HabitIconKey.WATER ||
-                        it.title.equals("Hydration", ignoreCase = true))
-            }
-            if (existingHydration != null) {
-                _uiState.update {
-                    it.copy(
-                        startTimeMinutes = existingHydration.startTimeMinutes,
-                        endTimeMinutes = existingHydration.endTimeMinutes,
-                        glassSizeMl = prefs.hydrationUnitMl,
-                        targetGlasses = existingHydration.targetCount.coerceIn(1, 20),
-                        intervalMinutes = existingHydration.intervalMinutes,
-                        strictness = existingHydration.resolvedStrictness(),
-                    )
+            runCatching {
+                val prefs = preferencesRepository.userPreferencesFlow.first()
+                val allHabits = inhabitRepository.observeAllHabits().first()
+                val existingHydration = allHabits.firstOrNull {
+                    it.resolvedFrequency() == FrequencyType.INTERVAL &&
+                        (it.resolvedIconKey() == HabitIconKey.WATER ||
+                            it.title.equals("Hydration", ignoreCase = true))
                 }
-            } else {
-                _uiState.update { it.copy(glassSizeMl = prefs.hydrationUnitMl) }
+                if (existingHydration != null) {
+                    _uiState.update {
+                        it.copy(
+                            startTimeMinutes = existingHydration.startTimeMinutes,
+                            endTimeMinutes = existingHydration.endTimeMinutes,
+                            glassSizeMl = prefs.hydrationUnitMl,
+                            targetGlasses = existingHydration.targetCount.coerceIn(1, 20),
+                            intervalMinutes = existingHydration.intervalMinutes,
+                            strictness = existingHydration.resolvedStrictness(),
+                        )
+                    }
+                } else {
+                    _uiState.update { it.copy(glassSizeMl = prefs.hydrationUnitMl) }
+                }
             }
         }
     }

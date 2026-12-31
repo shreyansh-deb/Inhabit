@@ -568,11 +568,15 @@ class HabitAlarmScheduler internal constructor(
         isSnooze: Boolean,
     ) {
         if (dispatchTarget.canScheduleExactAlarms()) {
-            when (strictness) {
-                StrictnessTier.ALARM, StrictnessTier.LOCKDOWN ->
-                    dispatchTarget.scheduleAlarmClock(habitId, triggerAtMillis, isTestTrigger, isSnooze)
-                StrictnessTier.GENTLE ->
-                    dispatchTarget.scheduleExactIdle(habitId, triggerAtMillis, isTestTrigger, isSnooze)
+            try {
+                when (strictness) {
+                    StrictnessTier.ALARM, StrictnessTier.LOCKDOWN ->
+                        dispatchTarget.scheduleAlarmClock(habitId, triggerAtMillis, isTestTrigger, isSnooze)
+                    StrictnessTier.GENTLE ->
+                        dispatchTarget.scheduleExactIdle(habitId, triggerAtMillis, isTestTrigger, isSnooze)
+                }
+            } catch (_: SecurityException) {
+                dispatchTarget.scheduleFallbackIdle(habitId, triggerAtMillis, isTestTrigger, isSnooze)
             }
         } else {
             dispatchTarget.scheduleFallbackIdle(habitId, triggerAtMillis, isTestTrigger, isSnooze)
@@ -613,11 +617,15 @@ class HabitAlarmScheduler internal constructor(
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            runCatching {
+            try {
                 manager.setAlarmClock(
                     AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent),
                     pi,
                 )
+            } catch (_: SecurityException) {
+                scheduleFallbackIdle(habitId, triggerAtMillis, isTestTrigger, isSnooze)
+            } catch (_: Throwable) {
+                scheduleFallbackIdle(habitId, triggerAtMillis, isTestTrigger, isSnooze)
             }
         }
 
@@ -629,12 +637,16 @@ class HabitAlarmScheduler internal constructor(
         ) {
             val manager = alarmManager ?: return
             val pi = buildTriggerPendingIntent(habitId, isTestTrigger, isSnooze)
-            runCatching {
+            try {
                 manager.setExactAndAllowWhileIdle(
                     AlarmManager.RTC_WAKEUP,
                     triggerAtMillis,
                     pi,
                 )
+            } catch (_: SecurityException) {
+                scheduleFallbackIdle(habitId, triggerAtMillis, isTestTrigger, isSnooze)
+            } catch (_: Throwable) {
+                scheduleFallbackIdle(habitId, triggerAtMillis, isTestTrigger, isSnooze)
             }
         }
 
@@ -682,32 +694,38 @@ class HabitAlarmScheduler internal constructor(
                 subtitle = if (parentTitle.isNotBlank()) "After $parentTitle" else null,
             )
             if (canScheduleExactAlarms()) {
-                when (strictness) {
-                    StrictnessTier.ALARM, StrictnessTier.LOCKDOWN -> {
-                        val showIntent = PendingIntent.getActivity(
-                            appContext,
-                            (habitId and 0x0001FFFFL).toInt(),
-                            Intent(appContext, MainActivity::class.java).apply {
-                                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                            },
-                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                        )
-                        runCatching {
+                try {
+                    when (strictness) {
+                        StrictnessTier.ALARM, StrictnessTier.LOCKDOWN -> {
+                            val showIntent = PendingIntent.getActivity(
+                                appContext,
+                                (habitId and 0x0001FFFFL).toInt(),
+                                Intent(appContext, MainActivity::class.java).apply {
+                                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                },
+                                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                            )
                             manager.setAlarmClock(
                                 AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent),
                                 pi,
                             )
                         }
-                    }
 
-                    StrictnessTier.GENTLE -> {
-                        runCatching {
+                        StrictnessTier.GENTLE -> {
                             manager.setExactAndAllowWhileIdle(
                                 AlarmManager.RTC_WAKEUP,
                                 triggerAtMillis,
                                 pi,
                             )
                         }
+                    }
+                } catch (_: Throwable) {
+                    runCatching {
+                        manager.setAndAllowWhileIdle(
+                            AlarmManager.RTC_WAKEUP,
+                            triggerAtMillis,
+                            pi,
+                        )
                     }
                 }
             } else {
@@ -756,37 +774,43 @@ class HabitAlarmScheduler internal constructor(
                 frequencyType = frequencyType,
             )
             if (canExact) {
-                when (strictness) {
-                    StrictnessTier.ALARM, StrictnessTier.LOCKDOWN -> {
-                        val showRequestCode = if (TestTriggerConstants.isTest(habitId, isTestTrigger = true)) {
-                            TestTriggerConstants.TEST_REQUEST_CODE_BASE + 50
-                        } else {
-                            (habitId and 0x0001FFFFL).toInt()
-                        }
-                        val showIntent = PendingIntent.getActivity(
-                            appContext,
-                            showRequestCode,
-                            Intent(appContext, MainActivity::class.java).apply {
-                                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                            },
-                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                        )
-                        runCatching {
+                try {
+                    when (strictness) {
+                        StrictnessTier.ALARM, StrictnessTier.LOCKDOWN -> {
+                            val showRequestCode = if (TestTriggerConstants.isTest(habitId, isTestTrigger = true)) {
+                                TestTriggerConstants.TEST_REQUEST_CODE_BASE + 50
+                            } else {
+                                (habitId and 0x0001FFFFL).toInt()
+                            }
+                            val showIntent = PendingIntent.getActivity(
+                                appContext,
+                                showRequestCode,
+                                Intent(appContext, MainActivity::class.java).apply {
+                                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                },
+                                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                            )
                             manager.setAlarmClock(
                                 AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent),
                                 pi,
                             )
                         }
-                    }
 
-                    StrictnessTier.GENTLE -> {
-                        runCatching {
+                        StrictnessTier.GENTLE -> {
                             manager.setExactAndAllowWhileIdle(
                                 AlarmManager.RTC_WAKEUP,
                                 triggerAtMillis,
                                 pi,
                             )
                         }
+                    }
+                } catch (_: Throwable) {
+                    runCatching {
+                        manager.setAndAllowWhileIdle(
+                            AlarmManager.RTC_WAKEUP,
+                            triggerAtMillis,
+                            pi,
+                        )
                     }
                 }
             } else {

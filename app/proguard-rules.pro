@@ -34,9 +34,18 @@
 -keep class com.inhabit.app.MainActivity { *; }
 -keep class com.inhabit.app.InhabitApplication { *; }
 
-# Auto-Updater, Backup, Easter Eggs, Reports, WorkManager Worker & FileProvider
+# Auto-Updater, Backup, Crash Handler, Migration, Audio, Glass, Reports & WorkManager
 -keep class com.inhabit.app.core.update.** { *; }
+-keep class com.inhabit.app.core.update.GitHubReleaseInfo { *; }
 -keep class com.inhabit.app.core.backup.** { *; }
+-keep class com.inhabit.app.core.backup.InhabitBackupPayload { *; }
+-keep class com.inhabit.app.core.backup.BackupPreferencesSnapshot { *; }
+-keep class com.inhabit.app.core.crash.** { *; }
+-keep class com.inhabit.app.core.migration.** { *; }
+-keep class com.inhabit.app.core.audio.** { *; }
+-keep class com.inhabit.app.core.haptics.** { *; }
+-keep class com.inhabit.app.core.permissions.** { *; }
+-keep class com.inhabit.app.core.designsystem.glass.** { *; }
 -keep class com.inhabit.app.core.easteregg.** { *; }
 -keep class com.inhabit.app.core.reports.** { *; }
 -keep class com.inhabit.app.feature.update.** { *; }
@@ -51,6 +60,16 @@
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
+-keepattributes *Annotation*, EnclosingMethod, Signature
+-keep,includedescriptorclasses class **$$serializer { *; }
+-keepclassmembers class * {
+    @kotlinx.serialization.Serializable <fields>;
+    public static final ** Companion;
+}
+-keepclassmembers class * {
+    static final ** INSTANCE;
+}
+-dontwarn kotlinx.serialization.**
 
 # Kotlin Coroutines
 -keepclassmembers class kotlinx.coroutines.** {

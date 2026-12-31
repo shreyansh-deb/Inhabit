@@ -27,7 +27,8 @@ class UpdateCheckWorker(
         val prefsRepo = app?.container?.userPreferencesRepository
             ?: com.inhabit.app.data.preferences.UserPreferencesRepository(applicationContext)
 
-        val prefs = prefsRepo.userPreferencesFlow.first()
+        val prefs = runCatching { prefsRepo.userPreferencesFlow.first() }.getOrNull()
+            ?: return Result.success()
         if (!prefs.autoUpdateNotificationsEnabled) {
             return Result.success()
         }
@@ -67,28 +68,30 @@ class UpdateCheckWorker(
         private const val UNIQUE_WORK_NAME = "inhabit_periodic_update_check"
 
         fun scheduleOrCancel(context: Context, enabled: Boolean) {
-            val workManager = WorkManager.getInstance(context.applicationContext)
-            if (!enabled) {
-                workManager.cancelUniqueWork(UNIQUE_WORK_NAME)
-                return
+            runCatching {
+                val workManager = WorkManager.getInstance(context.applicationContext)
+                if (!enabled) {
+                    workManager.cancelUniqueWork(UNIQUE_WORK_NAME)
+                    return@runCatching
+                }
+
+                val constraints = Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build()
+
+                val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(
+                    12L,
+                    TimeUnit.HOURS,
+                )
+                    .setConstraints(constraints)
+                    .build()
+
+                workManager.enqueueUniquePeriodicWork(
+                    UNIQUE_WORK_NAME,
+                    ExistingPeriodicWorkPolicy.KEEP,
+                    request,
+                )
             }
-
-            val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .build()
-
-            val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(
-                12L,
-                TimeUnit.HOURS,
-            )
-                .setConstraints(constraints)
-                .build()
-
-            workManager.enqueueUniquePeriodicWork(
-                UNIQUE_WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
-                request,
-            )
         }
     }
 }

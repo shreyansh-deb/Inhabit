@@ -101,7 +101,7 @@ abstract class InhabitDatabase : RoomDatabase() {
                     )
                     """.trimIndent(),
                 )
-                insertDefaultQuietWindowsSql(db)
+                insertDefaultQuietWindowsV4Sql(db)
             }
         }
 
@@ -170,7 +170,7 @@ abstract class InhabitDatabase : RoomDatabase() {
             }
         }
 
-        private fun insertDefaultQuietWindowsSql(db: SupportSQLiteDatabase) {
+        private fun insertDefaultQuietWindowsV4Sql(db: SupportSQLiteDatabase) {
             db.execSQL(
                 """
                 INSERT INTO `quiet_windows` (`name`, `iconKey`, `startMinuteOfDay`, `endMinuteOfDay`, `daysOfWeekMask`, `afterWindowPolicy`, `isEnabled`)
@@ -182,6 +182,23 @@ abstract class InhabitDatabase : RoomDatabase() {
                 """
                 INSERT INTO `quiet_windows` (`name`, `iconKey`, `startMinuteOfDay`, `endMinuteOfDay`, `daysOfWeekMask`, `afterWindowPolicy`, `isEnabled`)
                 SELECT 'College', 'school', 540, 960, 31, 'HOLD_AND_RESUME', 0
+                WHERE NOT EXISTS (SELECT 1 FROM `quiet_windows` WHERE `name` = 'College')
+                """.trimIndent(),
+            )
+        }
+
+        private fun insertDefaultQuietWindowsV7Sql(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                INSERT INTO `quiet_windows` (`name`, `iconKey`, `startMinuteOfDay`, `endMinuteOfDay`, `daysOfWeekMask`, `afterWindowPolicy`, `isEnabled`, `sortOrder`)
+                SELECT 'Sleep', 'bedtime', 1410, 420, 127, 'DROP', 0, 0
+                WHERE NOT EXISTS (SELECT 1 FROM `quiet_windows` WHERE `name` = 'Sleep')
+                """.trimIndent(),
+            )
+            db.execSQL(
+                """
+                INSERT INTO `quiet_windows` (`name`, `iconKey`, `startMinuteOfDay`, `endMinuteOfDay`, `daysOfWeekMask`, `afterWindowPolicy`, `isEnabled`, `sortOrder`)
+                SELECT 'College', 'school', 540, 960, 31, 'HOLD_AND_RESUME', 0, 1
                 WHERE NOT EXISTS (SELECT 1 FROM `quiet_windows` WHERE `name` = 'College')
                 """.trimIndent(),
             )
@@ -199,7 +216,7 @@ abstract class InhabitDatabase : RoomDatabase() {
                         object : Callback() {
                             override fun onCreate(db: SupportSQLiteDatabase) {
                                 super.onCreate(db)
-                                insertDefaultQuietWindowsSql(db)
+                                insertDefaultQuietWindowsV7Sql(db)
                             }
                         },
                     )

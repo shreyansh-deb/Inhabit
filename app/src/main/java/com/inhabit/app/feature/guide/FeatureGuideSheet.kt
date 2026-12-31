@@ -167,7 +167,7 @@ fun FeatureGuideSheet(
     val fontFamily = LocalInhabitFontFamily.current
     val fontScale = LocalInhabitFontScale.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var expandedTopicId by remember { mutableStateOf<String?>(guideTopics.first().id) }
+    var expandedTopicId by remember { mutableStateOf<String?>(guideTopics.firstOrNull()?.id) }
     var showCuriositiesList by remember { mutableStateOf(false) }
     val discoveredIds = remember(discoveredCuriosities) {
         discoveredCuriosities.mapNotNull { raw ->

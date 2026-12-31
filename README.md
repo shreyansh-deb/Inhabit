@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/shreyansh-deb/Inhabit/releases/latest">Release v1.4.0</a> · Android 8.0 to 15 · Kotlin &amp; Compose · <a href="LICENSE">MIT License</a>
+  <a href="https://github.com/shreyansh-deb/Inhabit/releases/latest">Release v1.4.1</a> · Android 8.0 to 15 · Kotlin &amp; Compose · <a href="LICENSE">MIT License</a>
 </p>
 
 ## Overview
@@ -77,6 +77,6 @@ Release builds read `keystore.properties` from the project root when present, or
 
 ## Releases
 
-Download the signed `Inhabit-v1.4.0.apk` from [GitHub Releases](https://github.com/shreyansh-deb/Inhabit/releases/latest) for Android 8.0 through Android 15 (API 26 to 35).
+Download the signed `Inhabit-v1.4.1.apk` from [GitHub Releases](https://github.com/shreyansh-deb/Inhabit/releases/latest) for Android 8.0 through Android 15 (API 26 to 35).
 
 Licensed under the [MIT License](LICENSE).

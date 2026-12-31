@@ -240,9 +240,12 @@ object ReportAggregator {
             cosSum += cos(angle)
         }
         if (abs(sinSum) < 1e-9 && abs(cosSum) < 1e-9) {
-            return normalizeMinuteOfDay(minutes.first())
+            return minutes.firstOrNull()?.let { normalizeMinuteOfDay(it) }
         }
         var angle = atan2(sinSum, cosSum)
+        if (!angle.isFinite()) {
+            return minutes.firstOrNull()?.let { normalizeMinuteOfDay(it) }
+        }
         if (angle < 0.0) angle += 2.0 * PI
         return normalizeMinuteOfDay(((angle / (2.0 * PI)) * MINUTES_PER_DAY.toDouble()).roundToInt())
     }
@@ -277,7 +280,8 @@ object ReportAggregator {
             }
         }
         if (gaps.isEmpty()) return null
-        return gaps.average().roundToInt()
+        val avg = gaps.average()
+        return if (avg.isFinite()) avg.roundToInt() else null
     }
 
     fun computePacingScore(
@@ -334,7 +338,7 @@ object ReportAggregator {
         if (totalWeight <= 0.0) return 0
 
         val weighted = (wTask * taskScore + wSleep * sleepScore + wHydration * hydrationScore) / totalWeight
-        return weighted.roundToInt().coerceIn(0, 100)
+        return if (weighted.isFinite()) weighted.roundToInt().coerceIn(0, 100) else 0
     }
 
     fun dateRangeFor(period: ReportPeriod, anchorDate: LocalDate): Pair<LocalDate, LocalDate> {
@@ -568,8 +572,17 @@ object ReportAggregator {
         }
 
         val hydrationBuckets = computeHydrationBuckets(allHydrationEventMinutes)
-        val hydrationAvgGapMin = if (allGapAverages.isNotEmpty()) allGapAverages.average().roundToInt() else null
-        val overallHydrationScore = if (pacingScores.isNotEmpty()) pacingScores.average().roundToInt() else 0
+        val hydrationAvgGapMin = allGapAverages
+            .takeIf { it.isNotEmpty() }
+            ?.average()
+            ?.takeIf { it.isFinite() }
+            ?.roundToInt()
+        val overallHydrationScore = pacingScores
+            .takeIf { it.isNotEmpty() }
+            ?.average()
+            ?.takeIf { it.isFinite() }
+            ?.roundToInt()
+            ?: 0
 
         // Tasks, snooze-free days, matrix & consistency
         var completedTasksTotal = 0
@@ -835,13 +848,13 @@ object ReportAggregator {
             hasHydrationConfigured = hasHydrationConfigured,
             wakeScheduledAvgMin = circularAverageMinutes(wakeScheduledList),
             wakeActualAvgMin = circularAverageMinutes(wakeActualList),
-            wakeDriftAvgMin = if (wakeDriftList.isNotEmpty()) wakeDriftList.average().roundToInt() else null,
+            wakeDriftAvgMin = wakeDriftList.takeIf { it.isNotEmpty() }?.average()?.takeIf { it.isFinite() }?.roundToInt(),
             wakeSnoozes = wakeSnoozes,
             sleepScheduledAvgMin = circularAverageMinutes(sleepScheduledList),
             sleepActualAvgMin = circularAverageMinutes(sleepActualList),
-            sleepDriftAvgMin = if (sleepDriftList.isNotEmpty()) sleepDriftList.average().roundToInt() else null,
+            sleepDriftAvgMin = sleepDriftList.takeIf { it.isNotEmpty() }?.average()?.takeIf { it.isFinite() }?.roundToInt(),
             sleepSnoozes = sleepSnoozes,
-            avgSleepDurationMin = if (sleepDurations.isNotEmpty()) sleepDurations.average().roundToInt() else null,
+            avgSleepDurationMin = sleepDurations.takeIf { it.isNotEmpty() }?.average()?.takeIf { it.isFinite() }?.roundToInt(),
             sleepWakePoints = sleepWakePoints,
             hydrationLogged = hydrationLoggedTotal,
             hydrationTarget = hydrationTargetTotal,

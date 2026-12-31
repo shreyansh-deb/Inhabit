@@ -97,38 +97,42 @@ class InhabitSoundEngine(
     @Volatile
     private var pendingRequestedAtMs: Long = 0L
 
-    private val soundPool: SoundPool = SoundPool.Builder()
-        .setMaxStreams(6)
-        .setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build(),
-        )
-        .build()
-        .apply {
-            setOnLoadCompleteListener { pool, sampleId, status ->
-                if (status == 0) {
-                    loadedSoundIds.add(sampleId)
-                    var replayGain: Float? = null
-                    synchronized(pendingLock) {
-                        val queuedKey = pendingKey
-                        if (queuedKey != null && soundIdTable[queuedKey] == sampleId) {
-                            val ageMs = System.currentTimeMillis() - pendingRequestedAtMs
-                            val ringerAllowsSound = !respectRingerMode ||
-                                (audioManager?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL) == AudioManager.RINGER_MODE_NORMAL
-                            if (ageMs in 0..450L && soundEnabled && ringerAllowsSound) {
-                                replayGain = pendingGain
+    private val soundPool: SoundPool? = runCatching {
+        SoundPool.Builder()
+            .setMaxStreams(6)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
+            .build()
+            .apply {
+                setOnLoadCompleteListener { pool, sampleId, status ->
+                    if (status == 0) {
+                        loadedSoundIds.add(sampleId)
+                        var replayGain: Float? = null
+                        synchronized(pendingLock) {
+                            val queuedKey = pendingKey
+                            if (queuedKey != null && soundIdTable[queuedKey] == sampleId) {
+                                val ageMs = System.currentTimeMillis() - pendingRequestedAtMs
+                                val currentMode = runCatching { audioManager?.ringerMode }.getOrNull()
+                                    ?: AudioManager.RINGER_MODE_NORMAL
+                                val ringerAllowsSound = !respectRingerMode ||
+                                    currentMode == AudioManager.RINGER_MODE_NORMAL
+                                if (ageMs in 0..450L && soundEnabled && ringerAllowsSound) {
+                                    replayGain = pendingGain
+                                }
+                                pendingKey = null
                             }
-                            pendingKey = null
                         }
-                    }
-                    replayGain?.let { gain ->
-                        runCatching { pool.play(sampleId, gain, gain, 1, 0, 1.0f) }
+                        replayGain?.let { gain ->
+                            runCatching { pool.play(sampleId, gain, gain, 1, 0, 1.0f) }
+                        }
                     }
                 }
             }
-        }
+    }.getOrNull()
 
     init {
         ioScope.launch {
@@ -203,7 +207,7 @@ class InhabitSoundEngine(
         val dir = File(appContext.cacheDir, "inhabit_sfx_v5")
         val existingIds = soundIdTable.values.toSet()
         loadedSoundIds.removeAll(existingIds)
-        existingIds.forEach { id -> runCatching { soundPool.unload(id) } }
+        existingIds.forEach { id -> runCatching { soundPool?.unload(id) } }
         soundIdTable.clear()
         if (dir.exists()) {
             runCatching { dir.deleteRecursively() }
@@ -213,11 +217,12 @@ class InhabitSoundEngine(
     }
 
     fun release() {
-        runCatching { soundPool.release() }
+        runCatching { soundPool?.release() }
     }
 
     private fun play(key: SfxKey, profile: SoundProfile) {
-        val ringerMode = audioManager?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
+        val ringerMode = runCatching { audioManager?.ringerMode }.getOrNull()
+            ?: AudioManager.RINGER_MODE_NORMAL
         val allowHaptics = !respectRingerMode || ringerMode != AudioManager.RINGER_MODE_SILENT
         val allowSound = !respectRingerMode || ringerMode == AudioManager.RINGER_MODE_NORMAL
 
@@ -230,6 +235,7 @@ class InhabitSoundEngine(
         }
 
         if (!soundEnabled || !allowSound) return
+        val pool = soundPool ?: return
         val slider = soundVolume.coerceIn(0f, 1f)
         if (slider <= 0.01f) return
 
@@ -249,7 +255,7 @@ class InhabitSoundEngine(
             pendingKey = null
         }
         runCatching {
-            soundPool.play(soundId, gain, gain, 1, 0, 1.0f)
+            pool.play(soundId, gain, gain, 1, 0, 1.0f)
         }
     }
 
@@ -266,6 +272,7 @@ class InhabitSoundEngine(
             dir.mkdirs()
         }
 
+        val pool = soundPool ?: return
         val activeProfile = soundProfile
         val orderedProfiles = listOf(activeProfile) + SoundProfile.entries.filter { it != activeProfile }
         for (profile in orderedProfiles) {
@@ -273,9 +280,9 @@ class InhabitSoundEngine(
                 val wavFile = File(dir, "${profile.name.lowercase()}_${key.fileBase}.wav")
                 if (!wavFile.exists() || wavFile.length() <= 44L) {
                     val samples = synthesizeWaveform(profile, key)
-                    writeWavFile(wavFile, samples)
+                    runCatching { writeWavFile(wavFile, samples) }
                 }
-                val id = runCatching { soundPool.load(wavFile.absolutePath, 1) }.getOrNull()
+                val id = runCatching { pool.load(wavFile.absolutePath, 1) }.getOrNull()
                 if (id != null && id > 0) {
                     soundIdTable[profile to key] = id
                 }

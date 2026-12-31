@@ -1,0 +1,6 @@
+- Fixed a fresh-install Room database crash when seeding default Quiet Windows without a sortOrder value.
+- Added SecurityException and OEM fallbacks for exact alarms, foreground services, notifications, and permission queries across Android 12 to 15.
+- Added runtime fallbacks for AGSL Liquid Glass shaders, SoundPool initialization, and hardware haptics on devices with strict drivers.
+- Added empty-database, NaN/Infinity, and DataStore corruption guards across Reports, Onboarding, and progress indicators.
+- Added an offline crash recorder that saves details locally to last_crash.txt with a one-tap Copy dialog on next launch.
+- Hardened R8/ProGuard keep rules for backup, updater, crash, migration, audio, and glass classes.

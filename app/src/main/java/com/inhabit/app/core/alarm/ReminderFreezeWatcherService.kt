@@ -58,7 +58,10 @@ class ReminderFreezeWatcherService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Unconditional line-1 startForeground prevents ForegroundServiceDidNotStartInTimeException
         val initialSilenced = FrozenReminderResumer.isDeviceSilenced(this)
-        promoteToForegroundImmediate(queuedCount = 1, isSilenced = initialSilenced)
+        if (!promoteToForegroundImmediate(queuedCount = 1, isSilenced = initialSilenced)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
 
         registerRingerReceiverSafely()
         startFallbackPollerSafely()
@@ -96,18 +99,20 @@ class ReminderFreezeWatcherService : Service() {
         return START_STICKY
     }
 
-    private fun promoteToForegroundImmediate(queuedCount: Int, isSilenced: Boolean) {
+    private fun promoteToForegroundImmediate(queuedCount: Int, isSilenced: Boolean): Boolean {
         val notification = buildWatcherNotification(queuedCount, isSilenced)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            ServiceCompat.startForeground(
-                this,
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                ServiceCompat.startForeground(
+                    this,
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        }.isSuccess
     }
 
     private fun buildWatcherNotification(queuedCount: Int, isSilenced: Boolean): android.app.Notification {

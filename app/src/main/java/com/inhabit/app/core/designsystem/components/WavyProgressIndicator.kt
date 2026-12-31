@@ -61,8 +61,9 @@ fun WavyProgressIndicator(
 ) {
     val motion = LocalInhabitMotion.current
 
+    val safeTargetProgress = progress?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
     val animatedProgressState: State<Float> = animateFloatAsState(
-        targetValue = (progress ?: 0f).coerceIn(0f, 1f),
+        targetValue = safeTargetProgress,
         animationSpec = motion.expressiveSpring(),
         label = "wavy_progress",
     )
@@ -198,9 +199,9 @@ private fun WavyTrackCanvas(
         val h = size.height
         if (w <= 4f) return@Canvas
 
-        val phase = phaseState.value
-        val animatedProgress = progressState.value
-        val indeterminatePosition = indeterminatePosState.value
+        val phase = phaseState.value.takeIf { it.isFinite() } ?: 0f
+        val animatedProgress = progressState.value.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+        val indeterminatePosition = indeterminatePosState.value.takeIf { it.isFinite() } ?: 0.25f
 
         val centerY = h / 2f
         val strokePx = strokeWidth.toPx()
@@ -318,7 +319,9 @@ private fun WavyPercentageReadout(
 ) {
     val fontFamily = LocalInhabitFontFamily.current
     val fontScale = LocalInhabitFontScale.current
-    val percent = (progressState.value * 100f).roundToInt().coerceIn(0, 100)
+    val percent = ((progressState.value.takeIf { it.isFinite() } ?: 0f) * 100f)
+        .roundToInt()
+        .coerceIn(0, 100)
     Text(
         text = "$percent%",
         style = inhabitTabularMetricStyle(

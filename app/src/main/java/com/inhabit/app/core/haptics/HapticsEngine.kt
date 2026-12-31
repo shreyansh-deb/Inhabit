@@ -25,8 +25,17 @@ class HapticsEngine(context: Context) {
     private fun canVibrateNow(): Boolean {
         if (!hapticsEnabled) return false
         if (!respectRingerMode) return true
-        val mode = audioManager?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
+        val mode = runCatching { audioManager?.ringerMode }.getOrNull()
+            ?: AudioManager.RINGER_MODE_NORMAL
         return mode != AudioManager.RINGER_MODE_SILENT
+    }
+
+    fun supportsPrimitiveHaptics(vararg primitives: Int): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+        val vib = vibrator ?: return false
+        return runCatching {
+            vib.hasVibrator() && vib.areAllPrimitivesSupported(*primitives)
+        }.getOrDefault(false)
     }
 
     private val vibrator: Vibrator? = runCatching {
@@ -78,8 +87,8 @@ class HapticsEngine(context: Context) {
     private fun vibratePredefined(effectId: Int, fallbackDurationMs: Long, fallbackAmp: Int) {
         if (!canVibrateNow()) return
         val vib = vibrator ?: return
-        if (!vib.hasVibrator()) return
         runCatching {
+            if (!vib.hasVibrator()) return
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 vib.vibrate(VibrationEffect.createPredefined(effectId))
             } else {
@@ -91,8 +100,8 @@ class HapticsEngine(context: Context) {
     private fun vibrateDoublePulse() {
         if (!canVibrateNow()) return
         val vib = vibrator ?: return
-        if (!vib.hasVibrator()) return
         runCatching {
+            if (!vib.hasVibrator()) return
             val timings = longArrayOf(0L, 14L, 44L, 18L)
             if (vib.hasAmplitudeControl()) {
                 vib.vibrate(
@@ -111,8 +120,8 @@ class HapticsEngine(context: Context) {
     private fun vibrateOneShot(durationMs: Long, amplitude: Int) {
         if (!canVibrateNow()) return
         val vib = vibrator ?: return
-        if (!vib.hasVibrator()) return
         runCatching {
+            if (!vib.hasVibrator()) return
             val resolvedAmp = if (vib.hasAmplitudeControl()) {
                 amplitude.coerceIn(1, 255)
             } else {

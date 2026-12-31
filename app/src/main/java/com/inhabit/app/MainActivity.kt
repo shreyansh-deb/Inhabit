@@ -117,6 +117,8 @@ import com.inhabit.app.feature.settings.RestoreConfirmDialog
 import com.inhabit.app.core.designsystem.InhabitTheme
 import com.inhabit.app.core.designsystem.LocalInhabitColors
 import com.inhabit.app.core.designsystem.LocalInhabitGlassStyle
+import com.inhabit.app.core.crash.InhabitCrashHandler
+import com.inhabit.app.feature.crash.CrashRecoveryDialog
 import com.inhabit.app.core.designsystem.LocalInhabitMotion
 import com.inhabit.app.core.designsystem.components.InhabitGlassSurface
 import com.inhabit.app.core.designsystem.components.InhabitSnackbarData
@@ -338,6 +340,9 @@ private fun InhabitRootApp(
 
     var currentDate by remember { mutableStateOf(LocalDate.now()) }
     var highlightedHabitId by remember { mutableStateOf<Long?>(null) }
+    var pendingCrashReport by remember {
+        mutableStateOf(InhabitCrashHandler.readPendingReport(appContext))
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -943,7 +948,8 @@ private fun InhabitRootApp(
         showWhatsNewSheet ||
         showFeatureGuideSheet ||
         showBackupRestoreSheet ||
-        pendingRestoreSummary != null
+        pendingRestoreSummary != null ||
+        pendingCrashReport != null
 
     val reportAnchorDate = remember(reportAnchorDateKey, currentDate) {
         runCatching { LocalDate.parse(reportAnchorDateKey) }.getOrDefault(currentDate)
@@ -2737,6 +2743,35 @@ private fun InhabitRootApp(
             onDismiss = {
                 pendingRestoreSummary = null
                 pendingRestorePayload = null
+            },
+        )
+    }
+
+    val crashReportText = pendingCrashReport
+    if (crashReportText != null) {
+        CrashRecoveryDialog(
+            crashReport = crashReportText,
+            onCopyDetails = {
+                runCatching {
+                    val cm = appContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                        as? android.content.ClipboardManager
+                    cm?.setPrimaryClip(
+                        android.content.ClipData.newPlainText(
+                            "Inhabit crash details",
+                            crashReportText,
+                        ),
+                    )
+                }
+                pushSnackbar(
+                    InhabitSnackbarData(
+                        message = "Crash details copied to clipboard",
+                        icon = Icons.Rounded.Check,
+                    ),
+                )
+            },
+            onDismiss = {
+                InhabitCrashHandler.clearPendingReport(appContext)
+                pendingCrashReport = null
             },
         )
     }

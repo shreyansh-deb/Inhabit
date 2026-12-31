@@ -152,12 +152,21 @@ class InhabitAlarmService : Service() {
             frequencyType = resolvedFrequency.name,
         )
 
-        ServiceCompat.startForeground(
-            this,
-            notifId,
-            notification,
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
-        )
+        val fgStarted = try {
+            ServiceCompat.startForeground(
+                this,
+                notifId,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+            )
+            true
+        } catch (_: Throwable) {
+            false
+        }
+        if (!fgStarted) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
 
         if (intent?.action == ACTION_STOP_ALARM) {
             stopAlarmAndSelf(triggerNextFrozen = false)
@@ -347,16 +356,16 @@ class InhabitAlarmService : Service() {
 
     private fun startRhythmicVibration() {
         val vib = vibrator ?: return
-        if (!vib.hasVibrator()) return
-        val timings = longArrayOf(0L, 180L, 140L, 220L, 1460L)
-        val amplitudes = intArrayOf(0, 140, 0, 195, 0)
-        val effect = if (vib.hasAmplitudeControl()) {
-            VibrationEffect.createWaveform(timings, amplitudes, 0)
-        } else {
-            VibrationEffect.createWaveform(timings, 0)
-        }
-
         runCatching {
+            if (!vib.hasVibrator()) return
+            val timings = longArrayOf(0L, 180L, 140L, 220L, 1460L)
+            val amplitudes = intArrayOf(0, 140, 0, 195, 0)
+            val effect = if (vib.hasAmplitudeControl()) {
+                VibrationEffect.createWaveform(timings, amplitudes, 0)
+            } else {
+                VibrationEffect.createWaveform(timings, 0)
+            }
+
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val attrs = VibrationAttributes.Builder()
                     .setUsage(VibrationAttributes.USAGE_ALARM)

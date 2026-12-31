@@ -67,10 +67,18 @@ class QuietWindowEndReceiver : BroadcastReceiver() {
             val manager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
             val pi = buildPendingIntent(appContext)
             val safeTriggerAt = maxOf(triggerAtMillis, System.currentTimeMillis() + 500L)
-            runCatching {
+            try {
                 if (InhabitPermissions.hasExactAlarmPermission(appContext)) {
                     manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, safeTriggerAt, pi)
                 } else {
+                    manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, safeTriggerAt, pi)
+                }
+            } catch (_: SecurityException) {
+                runCatching {
+                    manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, safeTriggerAt, pi)
+                }
+            } catch (_: Throwable) {
+                runCatching {
                     manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, safeTriggerAt, pi)
                 }
             }

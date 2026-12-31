@@ -39,6 +39,42 @@ object ReleaseHighlightsRegistry {
 
     val entries: List<ReleaseHighlightsEntry> = listOf(
         ReleaseHighlightsEntry(
+            versionCode = 7,
+            versionName = "1.4.1",
+            headline = "What's New in Inhabit 1.4.1",
+            subtitle = "Fresh-install fixes, multi-Android hardening, and offline crash recovery.",
+            items = listOf(
+                ReleaseHighlightItem(
+                    id = "fresh_install_fix",
+                    title = "Fresh-Install Database Fix",
+                    description = "Fixed a missing default sortOrder column when seeding Quiet Windows on brand-new installs.",
+                    actionLabel = "Open",
+                    target = HighlightActionTarget.QUIET_WINDOWS,
+                ),
+                ReleaseHighlightItem(
+                    id = "alarm_fgs_fallbacks",
+                    title = "Resilient Alarms & Services",
+                    description = "Exact alarm and foreground service calls now fall back cleanly when permissions are denied or revoked on Android 12 to 15.",
+                    actionLabel = "Open",
+                    target = HighlightActionTarget.TODAY,
+                ),
+                ReleaseHighlightItem(
+                    id = "graphics_audio_safety",
+                    title = "Cross-Device Shader & Audio Safety",
+                    description = "Added runtime fallbacks for AGSL Liquid Glass shaders, SoundPool initialization, and hardware haptics across diverse OEM drivers.",
+                    actionLabel = "Try it",
+                    target = HighlightActionTarget.APPEARANCE,
+                ),
+                ReleaseHighlightItem(
+                    id = "offline_crash_recovery",
+                    title = "Offline Crash Recovery",
+                    description = "If an unexpected crash ever occurs, Inhabit saves the report locally so you can copy and share details without any cloud SDK.",
+                    actionLabel = "Open",
+                    target = HighlightActionTarget.UPDATES,
+                ),
+            ),
+        ),
+        ReleaseHighlightsEntry(
             versionCode = 6,
             versionName = "1.4.0",
             headline = "What's New in Inhabit 1.4",
@@ -142,6 +178,7 @@ object ReleaseHighlightsRegistry {
 
     fun highlightsForVersion(versionCode: Int): ReleaseHighlightsEntry {
         return entries.firstOrNull { it.versionCode == versionCode }
-            ?: entries.maxByOrNull { it.versionCode }!!
+            ?: entries.maxByOrNull { it.versionCode }
+            ?: entries.first()
     }
 }

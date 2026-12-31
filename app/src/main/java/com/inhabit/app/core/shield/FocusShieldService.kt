@@ -103,12 +103,18 @@ class FocusShieldService : Service() {
         lastNotifiedRuleCount = countHint
         NotificationChannels.ensureCreated(this)
 
-        ServiceCompat.startForeground(
-            this,
-            NOTIF_ID,
-            buildMonitorNotification(countHint),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-        )
+        val fgStarted = runCatching {
+            ServiceCompat.startForeground(
+                this,
+                NOTIF_ID,
+                buildMonitorNotification(countHint),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+            )
+        }.isSuccess
+        if (!fgStarted) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
 
         if (intent?.action == ACTION_STOP_MONITOR) {
             stopMonitorAndSelf()

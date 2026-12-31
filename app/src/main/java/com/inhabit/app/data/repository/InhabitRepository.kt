@@ -508,7 +508,15 @@ class InhabitRepository(
         }
         val active = dao.getActiveHabitsOnce().ifEmpty { dao.getAllHabitsOnce() }
         val targetHabit = active.firstOrNull { it.resolvedFrequency() == FrequencyType.DAILY }
-            ?: active.first()
+            ?: active.firstOrNull()
+            ?: upsertOnboardingHydrationHabit(
+                startTimeMinutes = 8 * 60,
+                endTimeMinutes = 24 * 60,
+                glassSizeMl = 300,
+                targetCount = 8,
+                intervalMinutes = 90,
+                strictness = StrictnessTier.GENTLE,
+            )
         val targetCount = targetHabit.targetCount.coerceAtLeast(1)
         for (daysBack in 0L..6L) {
             val date = today.minusDays(daysBack)

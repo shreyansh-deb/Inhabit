@@ -88,14 +88,16 @@ object NotificationChannels {
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
 
-        manager.createNotificationChannels(
-            listOf(
-                gentleChannel,
-                alarmChannel,
-                lockdownChannel,
-                shieldMonitorChannel,
-                updatesChannel,
-            ),
-        )
+        runCatching {
+            manager.createNotificationChannels(
+                listOf(
+                    gentleChannel,
+                    alarmChannel,
+                    lockdownChannel,
+                    shieldMonitorChannel,
+                    updatesChannel,
+                ),
+            )
+        }
     }
 }

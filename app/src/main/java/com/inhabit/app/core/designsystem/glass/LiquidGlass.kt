@@ -89,6 +89,7 @@ fun rememberLiquidBackdropState(): LiquidBackdropState {
 fun isLiquidGlassShaderActive(performanceMode: PerformanceMode): Boolean {
     return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         performanceMode != PerformanceMode.LITE &&
+        !liquidGlassShaderRuntimeFailed &&
         liquidGlassShaderSupported
 }
 
@@ -136,11 +137,18 @@ fun Modifier.liquidGlassBackdropSource(
                         height = size.height.roundToInt().coerceAtLeast(1),
                     )
                 }
-                resolvedState.graphicsLayer.record(size = recordSize) {
-                    drawRect(color = activeBackgroundColor)
-                    this@drawWithContent.drawContent()
+                val recorded = runCatching {
+                    resolvedState.graphicsLayer.record(size = recordSize) {
+                        drawRect(color = activeBackgroundColor)
+                        this@drawWithContent.drawContent()
+                    }
+                    true
+                }.getOrDefault(false)
+                if (recorded) {
+                    drawLayer(resolvedState.graphicsLayer)
+                } else {
+                    drawContent()
                 }
-                drawLayer(resolvedState.graphicsLayer)
             }
     }
 }
@@ -209,18 +217,20 @@ fun LiquidGlassBackdropLayer(
 
         val graphicsContext = LocalGraphicsContext.current
         val surfaceLayer = remember(useAgsl, graphicsContext) {
-            if (useAgsl) graphicsContext.createGraphicsLayer() else null
+            if (useAgsl) runCatching { graphicsContext.createGraphicsLayer() }.getOrNull() else null
         }
         DisposableEffect(surfaceLayer, graphicsContext) {
             onDispose {
                 if (surfaceLayer != null) {
-                    graphicsContext.releaseGraphicsLayer(surfaceLayer)
+                    runCatching { graphicsContext.releaseGraphicsLayer(surfaceLayer) }
                 }
             }
         }
         val agslHolder = remember(useAgsl) {
             if (useAgsl && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                CrystalLiquidGlassShaderHolder()
+                runCatching { CrystalLiquidGlassShaderHolder() }
+                    .onFailure { liquidGlassShaderRuntimeFailed = true }
+                    .getOrNull()
             } else {
                 null
             }
@@ -235,8 +245,7 @@ fun LiquidGlassBackdropLayer(
 
         val canRunAgsl = useAgsl &&
             surfaceLayer != null &&
-            agslHolder != null &&
-            backdropState != null
+            agslHolder != null
 
         val refractionMod = if (canRunAgsl) {
             val sharedLayer = backdropState!!.graphicsLayer
@@ -261,25 +270,31 @@ fun LiquidGlassBackdropLayer(
                         w > 2 && h > 2 &&
                         backdropState.backdropSizePx.width > 2
                     ) {
-                        val dx = glassOriginInWindow.x - backdropState.backdropOriginInWindow.x
-                        val dy = glassOriginInWindow.y - backdropState.backdropOriginInWindow.y
-                        sl.record(IntSize(w, h)) {
-                            translate(left = -dx, top = -dy) {
-                                drawLayer(sharedLayer)
+                        val applied = runCatching {
+                            val dx = glassOriginInWindow.x - backdropState.backdropOriginInWindow.x
+                            val dy = glassOriginInWindow.y - backdropState.backdropOriginInWindow.y
+                            sl.record(IntSize(w, h)) {
+                                translate(left = -dx, top = -dy) {
+                                    drawLayer(sharedLayer)
+                                }
                             }
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                holder.applyTo(
+                                    layer = sl,
+                                    width = size.width,
+                                    height = size.height,
+                                    cornerRadiusPx = radiusPx,
+                                    refractionPx = 10.5.dp.toPx() + clampedBoost * 1.5.dp.toPx(),
+                                    aberrationPx = 1.4.dp.toPx(),
+                                    blurPx = activeMicroBlurPx,
+                                )
+                            } else {
+                                false
+                            }
+                        }.getOrDefault(false)
+                        if (applied) {
+                            drawLayer(sl)
                         }
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            holder.applyTo(
-                                layer = sl,
-                                width = size.width,
-                                height = size.height,
-                                cornerRadiusPx = radiusPx,
-                                refractionPx = 10.5.dp.toPx() + clampedBoost * 1.5.dp.toPx(),
-                                aberrationPx = 1.4.dp.toPx(),
-                                blurPx = activeMicroBlurPx,
-                            )
-                        }
-                        drawLayer(sl)
                     }
                     // Thin clear interior tint over refracted lens plus top-left specular gleam
                     drawRect(color = interiorTint)
@@ -479,6 +494,9 @@ private fun ContentDrawScope.drawSpecularRimHighlight(
     )
 }
 
+@Volatile
+private var liquidGlassShaderRuntimeFailed: Boolean = false
+
 private val liquidGlassShaderSupported: Boolean by lazy {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
         false
@@ -493,7 +511,11 @@ private val liquidGlassShaderSupported: Boolean by lazy {
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private class CrystalLiquidGlassShaderHolder {
-    private val shader = RuntimeShader(CRYSTAL_LIQUID_GLASS_AGSL)
+    private val shader: RuntimeShader? = runCatching {
+        RuntimeShader(CRYSTAL_LIQUID_GLASS_AGSL)
+    }.onFailure {
+        liquidGlassShaderRuntimeFailed = true
+    }.getOrNull()
     private var cachedWidth = -1f
     private var cachedHeight = -1f
     private var cachedRadius = -1f
@@ -510,40 +532,50 @@ private class CrystalLiquidGlassShaderHolder {
         refractionPx: Float,
         aberrationPx: Float,
         blurPx: Float = 0f,
-    ) {
-        if (
-            width != cachedWidth ||
-            height != cachedHeight ||
-            cornerRadiusPx != cachedRadius ||
-            refractionPx != cachedRefractionPx ||
-            aberrationPx != cachedAberrationPx ||
-            blurPx != cachedBlurPx ||
-            cachedEffect == null
-        ) {
-            shader.setFloatUniform("size", width, height)
-            shader.setFloatUniform("cornerRadius", cornerRadiusPx)
-            shader.setFloatUniform("refractionPx", refractionPx)
-            shader.setFloatUniform("aberrationPx", aberrationPx)
-            val shaderEffect = RenderEffect.createRuntimeShaderEffect(shader, "content")
-            val resolvedEffect = if (blurPx > 0.5f) {
-                val blurEffect = RenderEffect.createBlurEffect(
-                    blurPx,
-                    blurPx,
-                    Shader.TileMode.CLAMP,
-                )
-                RenderEffect.createChainEffect(shaderEffect, blurEffect)
-            } else {
-                shaderEffect
+    ): Boolean {
+        val activeShader = shader ?: return false
+        if (liquidGlassShaderRuntimeFailed) return false
+        if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) return false
+        return try {
+            if (
+                width != cachedWidth ||
+                height != cachedHeight ||
+                cornerRadiusPx != cachedRadius ||
+                refractionPx != cachedRefractionPx ||
+                aberrationPx != cachedAberrationPx ||
+                blurPx != cachedBlurPx ||
+                cachedEffect == null
+            ) {
+                activeShader.setFloatUniform("size", width, height)
+                activeShader.setFloatUniform("cornerRadius", cornerRadiusPx.coerceAtLeast(1f))
+                activeShader.setFloatUniform("refractionPx", refractionPx.coerceAtLeast(0f))
+                activeShader.setFloatUniform("aberrationPx", aberrationPx.coerceAtLeast(0f))
+                val shaderEffect = RenderEffect.createRuntimeShaderEffect(activeShader, "content")
+                val resolvedEffect = if (blurPx > 0.5f && blurPx.isFinite()) {
+                    val blurEffect = RenderEffect.createBlurEffect(
+                        blurPx,
+                        blurPx,
+                        Shader.TileMode.CLAMP,
+                    )
+                    RenderEffect.createChainEffect(shaderEffect, blurEffect)
+                } else {
+                    shaderEffect
+                }
+                cachedEffect = resolvedEffect.asComposeRenderEffect()
+                cachedWidth = width
+                cachedHeight = height
+                cachedRadius = cornerRadiusPx
+                cachedRefractionPx = refractionPx
+                cachedAberrationPx = aberrationPx
+                cachedBlurPx = blurPx
             }
-            cachedEffect = resolvedEffect.asComposeRenderEffect()
-            cachedWidth = width
-            cachedHeight = height
-            cachedRadius = cornerRadiusPx
-            cachedRefractionPx = refractionPx
-            cachedAberrationPx = aberrationPx
-            cachedBlurPx = blurPx
+            layer.renderEffect = cachedEffect
+            cachedEffect != null
+        } catch (_: Throwable) {
+            liquidGlassShaderRuntimeFailed = true
+            cachedEffect = null
+            false
         }
-        layer.renderEffect = cachedEffect
     }
 }
 
@@ -558,9 +590,11 @@ private fun rememberClearBlurredGlassRenderEffect(
     glassTint: Color,
 ): androidx.compose.ui.graphics.RenderEffect? {
     val shader = remember {
-        runCatching { RuntimeShader(TRANSLUCENT_GLASS_AGSL) }.getOrNull()
+        runCatching { RuntimeShader(TRANSLUCENT_GLASS_AGSL) }
+            .onFailure { liquidGlassShaderRuntimeFailed = true }
+            .getOrNull()
     } ?: return null
-    if (size.width <= 0 || size.height <= 0) return null
+    if (liquidGlassShaderRuntimeFailed || size.width <= 0 || size.height <= 0) return null
 
     val width = size.width.toFloat()
     val height = size.height.toFloat()
@@ -599,6 +633,8 @@ private fun rememberClearBlurredGlassRenderEffect(
             val refractionEffect = RenderEffect.createRuntimeShaderEffect(shader, "content")
             // Stage 1: Gaussian blur (inner) -> Stage 2: AGSL refraction & vibrancy (outer)
             RenderEffect.createChainEffect(refractionEffect, blurEffect).asComposeRenderEffect()
+        }.onFailure {
+            liquidGlassShaderRuntimeFailed = true
         }.getOrNull()
     }
 }
